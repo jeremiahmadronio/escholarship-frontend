@@ -1,11 +1,170 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import LandingPage from '../features/landing/LandingPage';
+import LoginPage from '../features/auth/LoginPage';
+import RegisterPage from '../features/auth/RegisterPage';
+import CompleteProfilePage from '../features/auth/CompleteProfilePage';
+import ForgotPasswordPage from '../features/auth/ForgotPasswordPage';
+import MainLayout from '../layouts/MainLayout';
+import StudentDashboardPage from '../features/student/StudentDashboardPage';
+import ProviderDashboardPage from '../features/provider/ProviderDashboardPage';
+import AdminDashboardPage from '../features/admin/AdminDashboardPage';
+import PagePlaceholder from '../components/ui/PagePlaceholder';
 
 const AppRoutes = () => {
   return (
     <Routes>
       {/* Public Portal */}
       <Route path="/" element={<LandingPage />} />
+
+      {/* Authentication */}
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/complete-profile" element={<CompleteProfilePage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+
+      {/* Student Portal */}
+      <Route path="/student" element={<MainLayout role="STUDENT" />}>
+        <Route index element={<Navigate to="dashboard" replace />} />
+        <Route path="dashboard" element={<StudentDashboardPage />} />
+        <Route
+          path="scholarships"
+          element={
+            <PagePlaceholder
+              title="Browse Scholarships"
+              description="Discover and filter verified scholarship programs."
+            />
+          }
+        />
+        <Route
+          path="saved"
+          element={
+            <PagePlaceholder
+              title="Saved Scholarships"
+              description="Review bookmarked programs before applying."
+            />
+          }
+        />
+        <Route
+          path="applications"
+          element={
+            <PagePlaceholder
+              title="My Applications"
+              description="Track submitted applications and provider feedback."
+            />
+          }
+        />
+        <Route
+          path="compliance"
+          element={
+            <PagePlaceholder
+              title="My Compliance"
+              description="Manage renewal documents and scholar compliance."
+            />
+          }
+        />
+        <Route
+          path="settings"
+          element={
+            <PagePlaceholder
+              title="Account Settings"
+              description="Update your student profile, password, and security settings."
+            />
+          }
+        />
+      </Route>
+
+      {/* Provider Portal */}
+      <Route path="/provider" element={<MainLayout role="PROVIDER" />}>
+        <Route index element={<Navigate to="dashboard" replace />} />
+        <Route path="dashboard" element={<ProviderDashboardPage />} />
+        <Route
+          path="programs"
+          element={
+            <PagePlaceholder
+              title="My Scholarships"
+              description="Manage your published and draft scholarship programs."
+            />
+          }
+        />
+        <Route
+          path="programs/create"
+          element={
+            <PagePlaceholder
+              title="Create Scholarship"
+              description="Publish a new scholarship program with custom requirements."
+            />
+          }
+        />
+        <Route
+          path="applicants"
+          element={
+            <PagePlaceholder
+              title="Applicant Pipeline"
+              description="Review, screen, and approve student applications."
+            />
+          }
+        />
+        <Route
+          path="scholars"
+          element={
+            <PagePlaceholder
+              title="Active Scholars"
+              description="Monitor awarded scholars and disbursement compliance."
+            />
+          }
+        />
+        <Route
+          path="settings"
+          element={
+            <PagePlaceholder
+              title="Account Settings"
+              description="Manage your organization profile and security settings."
+            />
+          }
+        />
+      </Route>
+
+      {/* Admin Portal */}
+      <Route path="/admin" element={<MainLayout role="ADMIN" />}>
+        <Route index element={<Navigate to="dashboard" replace />} />
+        <Route path="dashboard" element={<AdminDashboardPage />} />
+        <Route
+          path="providers"
+          element={
+            <PagePlaceholder
+              title="Provider Accounts"
+              description="Onboard, verify, and manage scholarship providers."
+            />
+          }
+        />
+        <Route
+          path="users"
+          element={
+            <PagePlaceholder
+              title="User Accounts"
+              description="Manage registered student and staff accounts."
+            />
+          }
+        />
+        <Route
+          path="audit"
+          element={
+            <PagePlaceholder
+              title="Audit Trail"
+              description="Review immutable logs of system and administrative actions."
+            />
+          }
+        />
+        <Route
+          path="settings"
+          element={
+            <PagePlaceholder
+              title="Account Settings"
+              description="Manage administrator credentials and security preferences."
+            />
+          }
+        />
+      </Route>
 
       {/* Fallback */}
       <Route path="*" element={<Navigate to="/" replace />} />

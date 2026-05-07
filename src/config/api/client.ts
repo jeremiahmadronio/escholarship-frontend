@@ -1,9 +1,10 @@
 import { API_BASE_URL, STORAGE_KEYS } from '../constants';
+import type { ApiResponse, ErrorResponse } from '../../types';
 
-export async function apiRequest<T>(
+async function request<T>(
   endpoint: string,
   options: RequestInit = {}
-): Promise<T> {
+): Promise<ApiResponse<T>> {
   const token = localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
   const headers = new Headers(options.headers);
 
@@ -14,15 +15,44 @@ export async function apiRequest<T>(
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    ...options,
-    headers,
-  });
-
-  if (!response.ok) {
-    const errorBody = await response.json().catch(() => null);
-    throw new Error(errorBody?.message || `Request failed with status ${response.status}`);
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new Error('Unable to connect to the server. Make sure the backend is running.');
   }
 
-  return response.json() as Promise<T>;
+  const body = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const err = body as ErrorResponse | null;
+    if (err?.fieldErrors) {
+      const firstError = Object.values(err.fieldErrors)[0];
+      if (firstError) throw new Error(firstError);
+    }
+    throw new Error(err?.message || `Request failed (${response.status})`);
+  }
+
+  return body as ApiResponse<T>;
 }
+
+export const apiClient = {
+  get: <T>(endpoint: string) => request<T>(endpoint, { method: 'GET' }),
+
+  post: <T>(endpoint: string, payload?: unknown) =>
+    request<T>(endpoint, {
+      method: 'POST',
+      body: payload !== undefined ? JSON.stringify(payload) : undefined,
+    }),
+
+  put: <T>(endpoint: string, payload?: unknown) =>
+    request<T>(endpoint, {
+      method: 'PUT',
+      body: payload !== undefined ? JSON.stringify(payload) : undefined,
+    }),
+
+  delete: <T>(endpoint: string) => request<T>(endpoint, { method: 'DELETE' }),
+};

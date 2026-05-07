@@ -1,30 +1,184 @@
+import type { LucideIcon } from 'lucide-react';
+import {
+  Bookmark,
+  BookOpen,
+  Building2,
+  ClipboardCheck,
+  FileText,
+  History,
+  LayoutDashboard,
+  PlusCircle,
+  RefreshCw,
+  Search,
+  Users,
+} from 'lucide-react';
 import type { Role } from '../types';
 
 export interface NavItem {
   label: string;
   path: string;
+  icon: LucideIcon;
 }
 
-export const ROLE_NAVIGATION: Record<Role, NavItem[]> = {
-  STUDENT: [
-    { label: 'Dashboard', path: '/student/dashboard' },
-    { label: 'Browse Scholarships', path: '/student/scholarships' },
-    { label: 'My Applications', path: '/student/applications' },
-    { label: 'Settings', path: '/settings' },
-  ],
-  PROVIDER: [
-    { label: 'Dashboard', path: '/provider/dashboard' },
-    { label: 'Programs', path: '/provider/programs' },
-    { label: 'Applicants', path: '/provider/applicants' },
-    { label: 'Verification', path: '/provider/verification' },
-    { label: 'Settings', path: '/settings' },
-  ],
-  ADMIN: [
-    { label: 'Dashboard', path: '/admin/dashboard' },
-    { label: 'Providers', path: '/admin/providers' },
-    { label: 'Verifications', path: '/admin/verifications' },
-    { label: 'Users', path: '/admin/users' },
-    { label: 'Audit Trail', path: '/admin/audit-logs' },
-    { label: 'Settings', path: '/settings' },
-  ],
+export interface NavSection {
+  title: string;
+  items: NavItem[];
+}
+
+export interface RolePortalConfig {
+  subtitle: string;
+  homePath: string;
+  settingsPath: string;
+  sections: NavSection[];
+  defaultUser: {
+    initials: string;
+    name: string;
+    sublabel: string;
+  };
+}
+
+export const ROLE_PORTAL_CONFIG: Record<Role, RolePortalConfig> = {
+  STUDENT: {
+    subtitle: 'Student Portal',
+    homePath: '/student/dashboard',
+    settingsPath: '/student/settings',
+    defaultUser: {
+      initials: 'FA',
+      name: 'Fransee Azucena',
+      sublabel: 'Student Applicant',
+    },
+    sections: [
+      {
+        title: 'Overview',
+        items: [
+          {
+            label: 'Dashboard',
+            path: '/student/dashboard',
+            icon: LayoutDashboard,
+          },
+        ],
+      },
+      {
+        title: 'Scholarship Discovery',
+        items: [
+          {
+            label: 'Browse Scholarships',
+            path: '/student/scholarships',
+            icon: Search,
+          },
+          {
+            label: 'Saved Scholarships',
+            path: '/student/saved',
+            icon: Bookmark,
+          },
+        ],
+      },
+      {
+        title: 'My Scholarships',
+        items: [
+          {
+            label: 'My Applications',
+            path: '/student/applications',
+            icon: FileText,
+          },
+          {
+            label: 'My Compliance',
+            path: '/student/compliance',
+            icon: ClipboardCheck,
+          },
+        ],
+      },
+    ],
+  },
+
+  PROVIDER: {
+    subtitle: 'Provider Portal',
+    homePath: '/provider/dashboard',
+    settingsPath: '/provider/settings',
+    defaultUser: {
+      initials: 'DR',
+      name: 'Divina Ramos',
+      sublabel: 'CHED Region IV-A',
+    },
+    sections: [
+      {
+        title: 'Overview',
+        items: [
+          {
+            label: 'Dashboard',
+            path: '/provider/dashboard',
+            icon: LayoutDashboard,
+          },
+        ],
+      },
+      {
+        title: 'Program Management',
+        items: [
+          {
+            label: 'My Scholarships',
+            path: '/provider/programs',
+            icon: BookOpen,
+          },
+          {
+            label: 'Create Scholarship',
+            path: '/provider/programs/create',
+            icon: PlusCircle,
+          },
+        ],
+      },
+      {
+        title: 'Operations & Audit',
+        items: [
+          {
+            label: 'Applicant Pipeline',
+            path: '/provider/applicants',
+            icon: FileText,
+          },
+          {
+            label: 'Active Scholars',
+            path: '/provider/scholars',
+            icon: RefreshCw,
+          },
+        ],
+      },
+    ],
+  },
+
+  ADMIN: {
+    subtitle: 'System Admin',
+    homePath: '/admin/dashboard',
+    settingsPath: '/admin/settings',
+    defaultUser: {
+      initials: 'RA',
+      name: 'Root Admin',
+      sublabel: 'System Administrator',
+    },
+    sections: [
+      {
+        title: 'Administration',
+        items: [
+          {
+            label: 'Dashboard',
+            path: '/admin/dashboard',
+            icon: LayoutDashboard,
+          },
+          {
+            label: 'Provider Accounts',
+            path: '/admin/providers',
+            icon: Building2,
+          },
+          {
+            label: 'User Accounts',
+            path: '/admin/users',
+            icon: Users,
+          },
+          {
+            label: 'Audit Trail',
+            path: '/admin/audit',
+            icon: History,
+          },
+        ],
+      },
+    ],
+  },
 };
