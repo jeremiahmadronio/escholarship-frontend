@@ -30,17 +30,37 @@ export interface MfaVerifyPayload {
 }
 
 export const authApi = {
+  checkEmail: (email: string) =>
+    apiClient.get<{ available: boolean }>(
+      `/auth/check-email?email=${encodeURIComponent(email.trim())}`
+    ),
+
   login: (payload: LoginPayload) =>
     apiClient.post<AuthResponse>('/auth/login', payload),
 
   verifyMfa: (payload: MfaVerifyPayload) =>
     apiClient.post<AuthResponse>('/auth/mfa/verify', payload),
 
+  resendMfa: (email: string) =>
+    apiClient.post<void>('/auth/mfa/resend', { email }),
+
   registerStudent: (payload: RegisterStudentPayload) =>
     apiClient.post<AuthResponse>('/auth/register', payload),
 
   googleAuth: (idToken: string) =>
     apiClient.post<AuthResponse>('/auth/google', { idToken }),
+
+  forgotPassword: (email: string) =>
+    apiClient.post<void>('/auth/forgot-password', { email }),
+
+  verifyResetCode: (payload: MfaVerifyPayload) =>
+    apiClient.post<void>('/auth/forgot-password/verify', payload),
+
+  resetPassword: (payload: {
+    email: string;
+    code: string;
+    newPassword: string;
+  }) => apiClient.post<void>('/auth/forgot-password/reset', payload),
 
   getMe: () => apiClient.get<AuthResponse>('/auth/me'),
 

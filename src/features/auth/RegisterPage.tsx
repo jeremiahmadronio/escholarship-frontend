@@ -1,4 +1,4 @@
-import { useCallback, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import AuthLayout from './components/AuthLayout';
@@ -39,10 +39,44 @@ const RegisterPage = () => {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [emailStatus, setEmailStatus] = useState<
+    'idle' | 'checking' | 'available' | 'taken'
+  >('idle');
+
+  useEffect(() => {
+    const trimmed = email.trim();
+    if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setEmailStatus('idle');
+      return;
+    }
+
+    let cancelled = false;
+    setEmailStatus('checking');
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await authApi.checkEmail(trimmed);
+        if (!cancelled) {
+          setEmailStatus(res.data?.available ? 'available' : 'taken');
+        }
+      } catch {
+        if (!cancelled) setEmailStatus('idle');
+      }
+    }, 400);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [email]);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError('');
+
+    if (emailStatus === 'taken') {
+      setError('This email is already in use. Please use a different email.');
+      return;
+    }
 
     const parsedAge = Number(age);
     if (!Number.isInteger(parsedAge) || parsedAge < 15 || parsedAge > 60) {
@@ -170,7 +204,7 @@ const RegisterPage = () => {
             <div className="flex items-center justify-between mb-1">
               <label className="block text-xs font-medium text-slate-700">
                 Middle Name{' '}
-                <span className="text-slate-400 font-normal">(Opt.)</span>
+                <span className="text-slate-400 font-normal">(Optional)</span>
               </label>
               <span className="text-[11px] text-slate-400">
                 {middleName.length}/{LIMITS.NAME}
@@ -191,7 +225,7 @@ const RegisterPage = () => {
             <div className="flex items-center justify-between mb-1">
               <label className="block text-xs font-medium text-slate-700">
                 Suffix{' '}
-                <span className="text-slate-400 font-normal">(Opt.)</span>
+                <span className="text-slate-400 font-normal">(Optional)</span>
               </label>
               <span className="text-[11px] text-slate-400">
                 {suffix.length}/{LIMITS.SUFFIX}
@@ -243,8 +277,17 @@ const RegisterPage = () => {
             onChange={(e) => setEmail(e.target.value)}
             required
             disabled={isSubmitting}
-            className={inputClass}
+            className={`${inputClass} ${
+              emailStatus === 'taken'
+                ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
+                : ''
+            }`}
           />
+          {emailStatus === 'taken' && (
+            <p className="mt-1 text-[11px] text-red-600">
+              This email is already in use.
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -307,7 +350,7 @@ const RegisterPage = () => {
 
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting || emailStatus === 'taken'}
           className="w-full py-2 px-4 text-sm font-semibold text-white bg-primary rounded-lg hover:bg-primary-hover disabled:opacity-60 transition-colors mt-1"
         >
           {isSubmitting ? 'Creating account...' : 'Continue Setup'}

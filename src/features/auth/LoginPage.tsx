@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useRef,
   useState,
   type ClipboardEvent,
@@ -10,11 +11,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import AuthLayout from './components/AuthLayout';
 import GoogleAuthButton from './components/GoogleAuthButton';
+import FeedbackModal from '../../components/ui/FeedbackModal';
 import { authApi, type AuthResponse } from '../../config/api/auth.api';
 import { getRoleHomePath } from '../../context/AuthContext';
 import { useAuth } from '../../hooks/useAuth';
 
 const OTP_LENGTH = 6;
+const RESEND_COOLDOWN_SECONDS = 30;
 
 const LoginPage = () => {
   const navigate = useNavigate();
@@ -29,9 +32,18 @@ const LoginPage = () => {
     Array(OTP_LENGTH).fill('')
   );
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const [resendTimer, setResendTimer] = useState(0);
 
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    if (resendTimer <= 0) return;
+    const id = window.setInterval(() => {
+      setResendTimer((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [resendTimer]);
 
   const completeLoginNavigation = useCallback(
     (auth: AuthResponse) => {
@@ -57,6 +69,7 @@ const LoginPage = () => {
 
       if (data.mfaRequired) {
         setOtpDigits(Array(OTP_LENGTH).fill(''));
+        setResendTimer(RESEND_COOLDOWN_SECONDS);
         setStep('mfa');
         setTimeout(() => otpRefs.current[0]?.focus(), 50);
         return;
@@ -104,6 +117,24 @@ const LoginPage = () => {
     setOtpDigits(next);
     const focusIdx = Math.min(pasted.length, OTP_LENGTH - 1);
     otpRefs.current[focusIdx]?.focus();
+  };
+
+  const handleResendMfa = async () => {
+    if (resendTimer > 0 || isLoading) return;
+    setError('');
+    setIsLoading(true);
+    try {
+      await authApi.resendMfa(email.trim());
+      setOtpDigits(Array(OTP_LENGTH).fill(''));
+      setResendTimer(RESEND_COOLDOWN_SECONDS);
+      setTimeout(() => otpRefs.current[0]?.focus(), 50);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Unable to resend verification code.'
+      );
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleVerifyMfa = async (e: FormEvent) => {
@@ -178,12 +209,6 @@ const LoginPage = () => {
           : undefined
       }
     >
-      {error && (
-        <div className="mb-4 rounded-lg bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs sm:text-sm text-red-700">
-          {error}
-        </div>
-      )}
-
       {!isMfa ? (
         <form onSubmit={handleLoginSubmit} className="space-y-3">
           <div>
@@ -297,8 +322,34 @@ const LoginPage = () => {
           >
             {isLoading ? 'Verifying...' : 'Verify & Sign In'}
           </button>
+
+          <div className="text-center text-xs text-slate-500">
+            Didn&apos;t receive the code?{' '}
+            {resendTimer > 0 ? (
+              <span className="font-semibold text-slate-400">
+                Resend in {resendTimer}s
+              </span>
+            ) : (
+              <button
+                type="button"
+                disabled={isLoading}
+                onClick={handleResendMfa}
+                className="font-semibold text-primary hover:underline disabled:opacity-50"
+              >
+                Resend Code
+              </button>
+            )}
+          </div>
         </form>
       )}
+      <FeedbackModal
+        open={Boolean(error)}
+        variant="error"
+        title={isMfa ? 'Verification Failed' : 'Sign In Failed'}
+        message={error}
+        confirmLabel="Close"
+        onClose={() => setError('')}
+      />
     </AuthLayout>
   );
 };
