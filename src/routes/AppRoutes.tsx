@@ -10,6 +10,7 @@ import ProviderDashboardPage from '../features/provider/ProviderDashboardPage';
 import AdminDashboardPage from '../features/admin/AdminDashboardPage';
 import ProviderAccountsPage from '../features/admin/ProviderAccountsPage';
 import UserAccountsPage from '../features/admin/UserAccountsPage';
+import AuditTrailPage from '../features/admin/AuditTrailPage';
 import PagePlaceholder from '../components/ui/PagePlaceholder';
 
 const AppRoutes = () => {
@@ -132,15 +133,7 @@ const AppRoutes = () => {
         <Route path="dashboard" element={<AdminDashboardPage />} />
         <Route path="providers" element={<ProviderAccountsPage />} />
         <Route path="users" element={<UserAccountsPage />} />
-        <Route
-          path="audit"
-          element={
-            <PagePlaceholder
-              title="Audit Trail"
-              description="Review immutable logs of system and administrative actions."
-            />
-          }
-        />
+        <Route path="audit" element={<AuditTrailPage />} />
         <Route
           path="settings"
           element={
