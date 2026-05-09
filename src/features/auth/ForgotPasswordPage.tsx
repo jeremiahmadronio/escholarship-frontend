@@ -73,7 +73,7 @@ const ForgotPasswordPage = () => {
       variant: 'error',
       title,
       message,
-      confirmLabel: 'OK',
+      confirmLabel: 'Dismiss',
     });
   };
 

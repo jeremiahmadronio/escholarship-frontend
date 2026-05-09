@@ -1,5 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { Award, BookOpen, FileText, Search, ShieldCheck } from 'lucide-react';
+import { StatsGrid, type StatItem } from '../../components/ui/StatsCard';
+import StatusBadge from '../../components/ui/StatusBadge';
 
 const MATCHED_PROGRAMS = [
   {
@@ -24,46 +26,46 @@ const RECENT_APPLICATIONS = [
     title: 'CHED Merit Scholarship for STEM',
     provider: 'Commission on Higher Education',
     date: 'Jan 22, 2026',
-    status: 'Under Review',
+    status: 'Under Review' as const,
   },
   {
     id: 'APP-2026-002',
     title: 'Foundation Digital Skills Fellowship',
     provider: 'Ayala Foundation',
     date: 'Jan 18, 2026',
-    status: 'Approved',
+    status: 'Approved' as const,
+  },
+];
+
+const KPI_ITEMS: StatItem[] = [
+  {
+    label: 'Matched Grants',
+    value: '6',
+    sublabel: 'Eligible for STEM track',
+    icon: BookOpen,
+  },
+  {
+    label: 'Applications Submitted',
+    value: '2',
+    sublabel: '1 under review',
+    icon: FileText,
+  },
+  {
+    label: 'Awarded Grants',
+    value: '1',
+    sublabel: 'Active fellowship grant',
+    icon: Award,
+  },
+  {
+    label: 'Verified GWA',
+    value: '1.45',
+    sublabel: 'Verified via Form 138',
+    icon: ShieldCheck,
   },
 ];
 
 const StudentDashboardPage = () => {
   const navigate = useNavigate();
-
-  const kpis = [
-    {
-      label: 'Matched Grants',
-      value: '6',
-      sub: 'Eligible for STEM track',
-      icon: BookOpen,
-    },
-    {
-      label: 'Applications Submitted',
-      value: '2',
-      sub: '1 under review',
-      icon: FileText,
-    },
-    {
-      label: 'Awarded Grants',
-      value: '1',
-      sub: 'Active fellowship grant',
-      icon: Award,
-    },
-    {
-      label: 'Verified GWA',
-      value: '1.45',
-      sub: 'Verified via Form 138',
-      icon: ShieldCheck,
-    },
-  ];
 
   return (
     <div className="space-y-6">
@@ -74,7 +76,9 @@ const StudentDashboardPage = () => {
             Student Dashboard
           </h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            Welcome back, <strong className="text-slate-700">Fransee Azucena</strong> &middot; UP Los Baños
+            Welcome back,{' '}
+            <strong className="text-slate-700">Fransee Azucena</strong> &middot;
+            UP Los Baños
           </p>
         </div>
         <button
@@ -86,36 +90,13 @@ const StudentDashboardPage = () => {
         </button>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {kpis.map((kpi) => {
-          const Icon = kpi.icon;
-          return (
-            <div
-              key={kpi.label}
-              className="bg-white rounded-xl p-5 border border-slate-200 flex items-start justify-between gap-3"
-            >
-              <div>
-                <p className="text-xs font-medium text-slate-500">
-                  {kpi.label}
-                </p>
-                <p className="text-2xl font-extrabold text-slate-900 mt-1">
-                  {kpi.value}
-                </p>
-                <p className="text-xs text-slate-400 mt-1">{kpi.sub}</p>
-              </div>
-              <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                <Icon size={18} />
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      {/* Reusable KPI Cards */}
+      <StatsGrid items={KPI_ITEMS} />
 
       {/* Main 2-Column Overview */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Top Matched Scholarships */}
-        <div className="bg-white rounded-xl border border-slate-200 p-6">
+        <div className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-2xs">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="text-base font-bold text-slate-900">
@@ -137,10 +118,10 @@ const StudentDashboardPage = () => {
             {MATCHED_PROGRAMS.map((program) => (
               <div
                 key={program.id}
-                className="rounded-lg border border-slate-200 p-4 hover:border-slate-300 transition-colors"
+                className="rounded-xl border border-slate-200 p-4 hover:border-slate-300 transition-colors"
               >
                 <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <span className="text-[11px] font-semibold text-primary bg-primary/8 px-2 py-0.5 rounded">
+                  <span className="text-[11px] font-semibold text-primary bg-blue-50 px-2 py-0.5 rounded">
                     {program.tag}
                   </span>
                   <span className="text-xs font-bold text-emerald-700">
@@ -167,7 +148,7 @@ const StudentDashboardPage = () => {
         </div>
 
         {/* Recent Applications */}
-        <div className="bg-white rounded-xl border border-slate-200 p-6">
+        <div className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-2xs">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="text-base font-bold text-slate-900">
@@ -189,7 +170,7 @@ const StudentDashboardPage = () => {
             {RECENT_APPLICATIONS.map((app) => (
               <div
                 key={app.id}
-                className="rounded-lg border border-slate-200 p-4 flex items-center justify-between gap-4"
+                className="rounded-xl border border-slate-200 p-4 flex items-center justify-between gap-4"
               >
                 <div className="min-w-0">
                   <p className="text-xs text-slate-400 font-medium">{app.id}</p>
@@ -200,15 +181,10 @@ const StudentDashboardPage = () => {
                     {app.provider} &middot; {app.date}
                   </p>
                 </div>
-                <span
-                  className={`shrink-0 text-xs font-semibold px-2.5 py-1 rounded-full ${
-                    app.status === 'Approved'
-                      ? 'bg-emerald-50 text-emerald-700'
-                      : 'bg-amber-50 text-amber-700'
-                  }`}
-                >
-                  {app.status}
-                </span>
+                <StatusBadge
+                  label={app.status}
+                  tone={app.status === 'Approved' ? 'success' : 'warning'}
+                />
               </div>
             ))}
           </div>

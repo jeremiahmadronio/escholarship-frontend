@@ -347,7 +347,7 @@ const LoginPage = () => {
         variant="error"
         title={isMfa ? 'Verification Failed' : 'Sign In Failed'}
         message={error}
-        confirmLabel="Close"
+        confirmLabel="Dismiss"
         onClose={() => setError('')}
       />
     </AuthLayout>

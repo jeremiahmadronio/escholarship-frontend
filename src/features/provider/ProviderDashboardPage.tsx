@@ -6,6 +6,21 @@ import {
   PlusCircle,
   Users,
 } from 'lucide-react';
+import { StatsGrid, type StatItem } from '../../components/ui/StatsCard';
+import DataTable, {
+  type DataTableColumn,
+  type DataTableFilter,
+} from '../../components/ui/DataTable';
+import StatusBadge from '../../components/ui/StatusBadge';
+
+interface ProgramRow {
+  id: string;
+  title: string;
+  sector: string;
+  slots: string;
+  applicants: number;
+  status: 'Published' | 'Closed';
+}
 
 const MONTHLY_APPS = [
   { month: 'Jan', count: 420 },
@@ -23,24 +38,71 @@ const PIPELINE_STATS = [
   { label: 'Accepted Scholars', count: 845, pct: 18, color: 'bg-emerald-500' },
 ];
 
-const ACTIVE_PROGRAMS = [
+const ACTIVE_PROGRAMS: ProgramRow[] = [
   {
+    id: 'prog-1',
     title: 'CHED Merit Scholarship for STEM',
+    sector: 'STEM · Nationwide',
     slots: '342 / 500',
     applicants: 3962,
     status: 'Published',
   },
   {
+    id: 'prog-2',
     title: 'Regional Tertiary Education Subsidy',
+    sector: 'General · Region IV-A',
     slots: '250 / 250',
     applicants: 1840,
     status: 'Closed',
   },
   {
+    id: 'prog-3',
     title: 'Priority Science & Agri Grant',
+    sector: 'Agriculture · Region IV-A',
     slots: '48 / 150',
     applicants: 538,
     status: 'Published',
+  },
+];
+
+const KPI_ITEMS: StatItem[] = [
+  {
+    label: 'Published Programs',
+    value: '3',
+    sublabel: '2 open for applications',
+    icon: BookOpen,
+  },
+  {
+    label: 'Total Applicants',
+    value: '6,340',
+    sublabel: 'Across all active cycles',
+    icon: Users,
+  },
+  {
+    label: 'Active Scholars',
+    value: '845',
+    sublabel: '640 / 900 slots filled',
+    icon: GraduationCap,
+  },
+  {
+    label: 'Pending Review',
+    value: '2,450',
+    sublabel: 'Awaiting GWA verification',
+    icon: Clock,
+  },
+];
+
+const PROGRAM_FILTERS: DataTableFilter<ProgramRow>[] = [
+  { key: 'all', label: 'All' },
+  {
+    key: 'published',
+    label: 'Published',
+    predicate: (row) => row.status === 'Published',
+  },
+  {
+    key: 'closed',
+    label: 'Closed',
+    predicate: (row) => row.status === 'Closed',
   },
 ];
 
@@ -48,30 +110,40 @@ const ProviderDashboardPage = () => {
   const navigate = useNavigate();
   const maxCount = Math.max(...MONTHLY_APPS.map((m) => m.count));
 
-  const kpis = [
+  const columns: DataTableColumn<ProgramRow>[] = [
     {
-      label: 'Published Programs',
-      value: '3',
-      sub: '2 open for applications',
-      icon: BookOpen,
+      key: 'title',
+      header: 'Program',
+      render: (row) => (
+        <div>
+          <p className="font-semibold text-slate-900">{row.title}</p>
+          <p className="text-xs text-slate-400">{row.sector}</p>
+        </div>
+      ),
     },
     {
-      label: 'Total Applicants',
-      value: '6,340',
-      sub: 'Across all active cycles',
-      icon: Users,
+      key: 'slots',
+      header: 'Slots Filled',
+      render: (row) => <span className="text-slate-600">{row.slots}</span>,
     },
     {
-      label: 'Active Scholars',
-      value: '845',
-      sub: '640 / 900 slots filled',
-      icon: GraduationCap,
+      key: 'applicants',
+      header: 'Applicants',
+      render: (row) => (
+        <span className="font-bold text-primary">
+          {row.applicants.toLocaleString()}
+        </span>
+      ),
     },
     {
-      label: 'Pending Review',
-      value: '2,450',
-      sub: 'Awaiting GWA verification',
-      icon: Clock,
+      key: 'status',
+      header: 'Status',
+      render: (row) => (
+        <StatusBadge
+          label={row.status}
+          tone={row.status === 'Published' ? 'success' : 'neutral'}
+        />
+      ),
     },
   ];
 
@@ -97,36 +169,12 @@ const ProviderDashboardPage = () => {
         </button>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {kpis.map((kpi) => {
-          const Icon = kpi.icon;
-          return (
-            <div
-              key={kpi.label}
-              className="bg-white rounded-xl p-5 border border-slate-200 flex items-start justify-between gap-3"
-            >
-              <div>
-                <p className="text-xs font-medium text-slate-500">
-                  {kpi.label}
-                </p>
-                <p className="text-2xl font-extrabold text-slate-900 mt-1">
-                  {kpi.value}
-                </p>
-                <p className="text-xs text-slate-400 mt-1">{kpi.sub}</p>
-              </div>
-              <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                <Icon size={18} />
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      {/* Reusable KPI Cards */}
+      <StatsGrid items={KPI_ITEMS} />
 
       {/* Charts / Pipeline Row */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Monthly Applications Bar Chart */}
-        <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-6">
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 p-6 shadow-2xs">
           <div className="mb-5">
             <h2 className="text-base font-bold text-slate-900">
               Monthly Application Volume
@@ -161,8 +209,7 @@ const ProviderDashboardPage = () => {
           </div>
         </div>
 
-        {/* Pipeline Breakdown */}
-        <div className="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-6 flex flex-col justify-between">
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 p-6 shadow-2xs flex flex-col justify-between">
           <div>
             <h2 className="text-base font-bold text-slate-900">
               Applicant Pipeline
@@ -201,56 +248,19 @@ const ProviderDashboardPage = () => {
         </div>
       </div>
 
-      {/* Active Programs Summary */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-          <h2 className="text-base font-bold text-slate-900">
-            My Scholarship Programs
-          </h2>
-          <button
-            onClick={() => navigate('/provider/programs')}
-            className="text-xs font-semibold text-primary hover:underline"
-          >
-            View All Programs
-          </button>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
-              <tr>
-                <th className="px-6 py-3 font-semibold">Program</th>
-                <th className="px-6 py-3 font-semibold">Slots Filled</th>
-                <th className="px-6 py-3 font-semibold">Applicants</th>
-                <th className="px-6 py-3 font-semibold">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {ACTIVE_PROGRAMS.map((prog) => (
-                <tr key={prog.title} className="hover:bg-slate-50/70">
-                  <td className="px-6 py-3.5 font-semibold text-slate-900">
-                    {prog.title}
-                  </td>
-                  <td className="px-6 py-3.5 text-slate-600">{prog.slots}</td>
-                  <td className="px-6 py-3.5 text-slate-600">
-                    {prog.applicants.toLocaleString()}
-                  </td>
-                  <td className="px-6 py-3.5">
-                    <span
-                      className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
-                        prog.status === 'Published'
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : 'bg-slate-100 text-slate-600'
-                      }`}
-                    >
-                      {prog.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      {/* Reusable DataTable */}
+      <DataTable
+        data={ACTIVE_PROGRAMS}
+        columns={columns}
+        rowKey={(row) => row.id}
+        searchPlaceholder="Search scholarship program..."
+        searchFilter={(row, q) =>
+          row.title.toLowerCase().includes(q) ||
+          row.sector.toLowerCase().includes(q)
+        }
+        filters={PROGRAM_FILTERS}
+        pageSize={5}
+      />
     </div>
   );
 };
