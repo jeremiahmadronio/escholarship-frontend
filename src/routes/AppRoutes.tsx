@@ -8,6 +8,7 @@ import MainLayout from '../layouts/MainLayout';
 import StudentDashboardPage from '../features/student/StudentDashboardPage';
 import ProviderDashboardPage from '../features/provider/ProviderDashboardPage';
 import AdminDashboardPage from '../features/admin/AdminDashboardPage';
+import ProviderAccountsPage from '../features/admin/ProviderAccountsPage';
 import PagePlaceholder from '../components/ui/PagePlaceholder';
 
 const AppRoutes = () => {
@@ -128,15 +129,7 @@ const AppRoutes = () => {
       <Route path="/admin" element={<MainLayout role="ADMIN" />}>
         <Route index element={<Navigate to="dashboard" replace />} />
         <Route path="dashboard" element={<AdminDashboardPage />} />
-        <Route
-          path="providers"
-          element={
-            <PagePlaceholder
-              title="Provider Accounts"
-              description="Onboard, verify, and manage scholarship providers."
-            />
-          }
-        />
+        <Route path="providers" element={<ProviderAccountsPage />} />
         <Route
           path="users"
           element={
