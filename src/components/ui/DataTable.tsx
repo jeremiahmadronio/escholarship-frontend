@@ -22,6 +22,9 @@ interface DataTableProps<T> {
   searchPlaceholder?: string;
   searchFilter?: (row: T, query: string) => boolean;
   filters?: DataTableFilter<T>[];
+  filterVariant?: 'tabs' | 'select';
+  filterLabel?: string;
+  showFilterCount?: boolean;
   pageSize?: number;
   emptyMessage?: string;
 }
@@ -33,6 +36,9 @@ export function DataTable<T>({
   searchPlaceholder = 'Search...',
   searchFilter,
   filters,
+  filterVariant = 'tabs',
+  filterLabel,
+  showFilterCount = true,
   pageSize = 10,
   emptyMessage = 'No matching records found.',
 }: DataTableProps<T>) {
@@ -73,7 +79,7 @@ export function DataTable<T>({
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
-      {/* Toolbar: Search + Segmented Filter Tabs */}
+      {/* Toolbar: Search + Filters */}
       {(searchFilter || (filters && filters.length > 0)) && (
         <div className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           {searchFilter ? (
@@ -109,31 +115,53 @@ export function DataTable<T>({
 
           {filters && filters.length > 0 && (
             <div className="flex items-center gap-3 self-end sm:self-auto">
-              <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl">
-                {filters.map((filter) => {
-                  const isActive = activeFilter === filter.key;
-                  return (
-                    <button
-                      key={filter.key}
-                      type="button"
-                      onClick={() => {
-                        setActiveFilter(filter.key);
-                        setPage(1);
-                      }}
-                      className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                        isActive
-                          ? 'bg-white text-primary shadow-2xs'
-                          : 'text-slate-500 hover:text-slate-800'
-                      }`}
-                    >
-                      {filter.label}
-                    </button>
-                  );
-                })}
-              </div>
-              <span className="text-xs font-medium text-slate-400 whitespace-nowrap">
-                {filteredData.length} of {data.length}
-              </span>
+              {filterVariant === 'select' ? (
+                <label className="flex items-center gap-2 text-sm text-slate-500">
+                  {filterLabel && <span>{filterLabel}</span>}
+                  <select
+                    value={activeFilter}
+                    onChange={(event) => {
+                      setActiveFilter(event.target.value);
+                      setPage(1);
+                    }}
+                    className="min-w-36 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                  >
+                    {filters.map((filter) => (
+                      <option key={filter.key} value={filter.key}>
+                        {filter.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl">
+                  {filters.map((filter) => {
+                    const isActive = activeFilter === filter.key;
+                    return (
+                      <button
+                        key={filter.key}
+                        type="button"
+                        onClick={() => {
+                          setActiveFilter(filter.key);
+                          setPage(1);
+                        }}
+                        className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                          isActive
+                            ? 'bg-white text-primary shadow-2xs'
+                            : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        {filter.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {showFilterCount && (
+                <span className="text-xs font-medium text-slate-400 whitespace-nowrap">
+                  {filteredData.length} of {data.length}
+                </span>
+              )}
             </div>
           )}
         </div>

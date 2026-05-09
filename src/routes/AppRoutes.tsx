@@ -9,6 +9,7 @@ import StudentDashboardPage from '../features/student/StudentDashboardPage';
 import ProviderDashboardPage from '../features/provider/ProviderDashboardPage';
 import AdminDashboardPage from '../features/admin/AdminDashboardPage';
 import ProviderAccountsPage from '../features/admin/ProviderAccountsPage';
+import UserAccountsPage from '../features/admin/UserAccountsPage';
 import PagePlaceholder from '../components/ui/PagePlaceholder';
 
 const AppRoutes = () => {
@@ -130,15 +131,7 @@ const AppRoutes = () => {
         <Route index element={<Navigate to="dashboard" replace />} />
         <Route path="dashboard" element={<AdminDashboardPage />} />
         <Route path="providers" element={<ProviderAccountsPage />} />
-        <Route
-          path="users"
-          element={
-            <PagePlaceholder
-              title="User Accounts"
-              description="Manage registered student and staff accounts."
-            />
-          }
-        />
+        <Route path="users" element={<UserAccountsPage />} />
         <Route
           path="audit"
           element={
