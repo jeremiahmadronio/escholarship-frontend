@@ -5,16 +5,24 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type MouseEvent,
 } from 'react';
+import { createPortal } from 'react-dom';
 import {
+  Archive,
   Building2,
   Check,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Eye,
+  FileText,
   LoaderCircle,
+  Lock,
   MoreVertical,
   PlusCircle,
   Search,
+  Trash2,
   X,
 } from 'lucide-react';
 import StatusBadge from '../../components/ui/StatusBadge';
@@ -31,10 +39,12 @@ import ProviderAddressFields from './components/ProviderAddressFields';
 import ProviderDocumentsStep from './components/ProviderDocumentsStep';
 import ProviderLogoUpload from './components/ProviderLogoUpload';
 import {
+  DOCUMENT_TYPES,
   EMPTY_PROVIDER_FORM,
   ORGANIZATION_TYPES,
   PROVIDER_FIELD_LIMITS,
   type CreatedProvider,
+  type ProviderDetail,
   type ProviderDocumentRow,
   type ProviderFieldErrors,
   type ProviderForm,
@@ -73,8 +83,16 @@ const EMAIL_FIELD_NAMES: Record<string, ProviderFormField> = {
   contactPhone: 'contactPhone',
 };
 
+const toTitleCase = (value: string) =>
+  value
+    .trim()
+    .replace(/\S+/g, (word) => word[0].toUpperCase() + word.slice(1).toLowerCase());
+
 const formatOrganizationType = (type: string) =>
-  ORGANIZATION_TYPES.find((item) => item.value === type)?.label ?? type;
+  toTitleCase(
+    ORGANIZATION_TYPES.find((item) => item.value === type)?.label ??
+      type.replace(/_/g, ' ')
+  );
 
 const getInitials = (name: string) =>
   name
@@ -216,6 +234,17 @@ const ProviderAccountsPage = () => {
   const [createdProvider, setCreatedProvider] = useState<CreatedProvider | null>(
     null
   );
+  const [openMenu, setOpenMenu] = useState<{
+    row: ProviderSummaryItem;
+    top: number;
+    left: number;
+    openUp: boolean;
+  } | null>(null);
+  const [detailProvider, setDetailProvider] = useState<ProviderDetail | null>(
+    null
+  );
+  const [isLoadingDetail, setIsLoadingDetail] = useState(false);
+  const actionMenuRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const formBodyRef = useRef<HTMLDivElement>(null);
@@ -237,6 +266,71 @@ const ProviderAccountsPage = () => {
     }, 300);
     return () => window.clearTimeout(timer);
   }, [searchInput]);
+
+  useEffect(() => {
+    if (!openMenu) return;
+
+    const handlePointerDown = (event: globalThis.MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (actionMenuRef.current?.contains(target)) return;
+      if (target?.closest('[data-provider-menu-trigger="true"]')) return;
+      setOpenMenu(null);
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenMenu(null);
+    };
+
+    const handleScroll = () => setOpenMenu(null);
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleEscape);
+    window.addEventListener('scroll', handleScroll, true);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleEscape);
+      window.removeEventListener('scroll', handleScroll, true);
+    };
+  }, [openMenu]);
+
+  const toggleActionMenu = (
+    event: MouseEvent<HTMLButtonElement>,
+    row: ProviderSummaryItem
+  ) => {
+    if (openMenu?.row.userId === row.userId) {
+      setOpenMenu(null);
+      return;
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    const menuWidth = 192;
+    const menuHeight = 190;
+    const openUp =
+      window.innerHeight - rect.bottom < menuHeight && rect.top > menuHeight;
+    const left = Math.max(
+      12,
+      Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 12)
+    );
+    const top = openUp ? rect.top - 6 : rect.bottom + 6;
+
+    setOpenMenu({ row, top, left, openUp });
+  };
+
+  const openProviderDetails = async (userId: number) => {
+    setOpenMenu(null);
+    setIsLoadingDetail(true);
+    setDetailProvider(null);
+    try {
+      const response = await providerApi.getById(userId);
+      if (response.data) {
+        setDetailProvider(response.data);
+      }
+    } catch (error) {
+      setTableError(getErrorMessage(error));
+    } finally {
+      setIsLoadingDetail(false);
+    }
+  };
 
   useEffect(() => {
     const email = form.email.trim().toLowerCase();
@@ -793,21 +887,37 @@ const ProviderAccountsPage = () => {
                               {getInitials(row.organizationName)}
                             </div>
                           )}
-                          <div className="min-w-0">
-                            <p className="font-semibold text-slate-900">
-                              {row.organizationName}
+                          <div className="min-w-0 max-w-[220px]">
+                            <p
+                              title={toTitleCase(row.organizationName)}
+                              className="truncate font-semibold text-slate-900"
+                            >
+                              {toTitleCase(row.organizationName)}
                             </p>
-                            <p className="text-xs text-slate-500">
+                            <p
+                              title={formatOrganizationType(row.organizationType)}
+                              className="truncate text-xs text-slate-500"
+                            >
                               {formatOrganizationType(row.organizationType)}
                             </p>
                           </div>
                         </div>
                       </td>
                       <td className="px-5 py-3.5">
-                        <p className="font-semibold text-slate-800">
-                          {row.representativeName}
-                        </p>
-                        <p className="text-xs text-slate-500">{row.email}</p>
+                        <div className="max-w-[220px]">
+                          <p
+                            title={toTitleCase(row.representativeName)}
+                            className="truncate font-semibold text-slate-800"
+                          >
+                            {toTitleCase(row.representativeName)}
+                          </p>
+                          <p
+                            title={row.email}
+                            className="truncate text-xs text-slate-500"
+                          >
+                            {row.email}
+                          </p>
+                        </div>
                       </td>
                       <td className="px-5 py-3.5">
                         <span className="font-bold text-primary">
@@ -821,63 +931,16 @@ const ProviderAccountsPage = () => {
                         <StatusBadge label={badge.label} tone={badge.tone} />
                       </td>
                       <td className="px-5 py-3.5 text-right">
-                        <details className="relative inline-block text-left">
-                          <summary
-                            aria-label={`Actions for ${row.organizationName}`}
-                            className="list-none cursor-pointer rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 [&::-webkit-details-marker]:hidden"
-                          >
-                            <MoreVertical size={17} />
-                          </summary>
-                          <div className="absolute right-0 z-10 mt-1 w-44 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
-                            {row.accountStatus === 'ACTIVE' ? (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void handleAccountAction(() =>
-                                    providerApi.lock(row.userId)
-                                  )
-                                }
-                                className="w-full rounded-md px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
-                              >
-                                Lock account
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void handleAccountAction(() =>
-                                    providerApi.restore(row.userId)
-                                  )
-                                }
-                                className="w-full rounded-md px-3 py-2 text-left text-xs font-medium text-emerald-700 hover:bg-emerald-50"
-                              >
-                                Restore / Activate
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void handleAccountAction(() =>
-                                  providerApi.archive(row.userId)
-                                )
-                              }
-                              className="w-full rounded-md px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
-                            >
-                              Archive account
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void handleAccountAction(() =>
-                                  providerApi.temporaryDelete(row.userId)
-                                )
-                              }
-                              className="w-full rounded-md px-3 py-2 text-left text-xs font-medium text-red-600 hover:bg-red-50"
-                            >
-                              Delete account
-                            </button>
-                          </div>
-                        </details>
+                        <button
+                          type="button"
+                          data-provider-menu-trigger="true"
+                          aria-label={`Actions for ${row.organizationName}`}
+                          aria-expanded={openMenu?.row.userId === row.userId}
+                          onClick={(event) => toggleActionMenu(event, row)}
+                          className="inline-flex cursor-pointer rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                        >
+                          <MoreVertical size={17} />
+                        </button>
                       </td>
                     </tr>
                   );
@@ -1396,6 +1459,243 @@ const ProviderAccountsPage = () => {
                 </button>
               </footer>
             </form>
+          </section>
+        </div>
+      )}
+
+      {openMenu &&
+        createPortal(
+          <div
+            ref={actionMenuRef}
+            role="menu"
+            style={{
+              position: 'fixed',
+              top: openMenu.top,
+              left: openMenu.left,
+              transform: openMenu.openUp ? 'translateY(-100%)' : undefined,
+            }}
+            className="z-[70] w-48 rounded-xl border border-slate-200/90 bg-white p-1.5 shadow-lg"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => void openProviderDetails(openMenu.row.userId)}
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50"
+            >
+              <Eye size={15} className="text-slate-500" />
+              View Details
+            </button>
+            {openMenu.row.accountStatus === 'ACTIVE' ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  const id = openMenu.row.userId;
+                  setOpenMenu(null);
+                  void handleAccountAction(() => providerApi.lock(id));
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50"
+              >
+                <Lock size={15} className="text-amber-500" />
+                Lock Account
+              </button>
+            ) : (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  const id = openMenu.row.userId;
+                  setOpenMenu(null);
+                  void handleAccountAction(() => providerApi.restore(id));
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50"
+              >
+                <CheckCircle2 size={15} className="text-emerald-600" />
+                Restore Account
+              </button>
+            )}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                const id = openMenu.row.userId;
+                setOpenMenu(null);
+                void handleAccountAction(() => providerApi.archive(id));
+              }}
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50"
+            >
+              <Archive size={15} className="text-slate-500" />
+              Archive Account
+            </button>
+            <div className="my-1 border-t border-slate-100" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                const id = openMenu.row.userId;
+                setOpenMenu(null);
+                void handleAccountAction(() => providerApi.temporaryDelete(id));
+              }}
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-slate-700 transition-colors hover:bg-red-50 hover:text-red-600"
+            >
+              <Trash2 size={15} className="text-red-500" />
+              Delete Account
+            </button>
+          </div>,
+          document.body
+        )}
+
+      {(isLoadingDetail || detailProvider) && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+          onClick={() => {
+            if (!isLoadingDetail) setDetailProvider(null);
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="provider-detail-title"
+            onClick={(event) => event.stopPropagation()}
+            className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+          >
+            <header className="flex items-center justify-between gap-4 border-b border-slate-200 px-6 py-4">
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-primary">
+                  Provider Details
+                </p>
+                <h2
+                  id="provider-detail-title"
+                  className="truncate text-lg font-bold text-slate-900"
+                >
+                  {detailProvider?.organizationName ?? 'Loading...'}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailProvider(null)}
+                aria-label="Close details"
+                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X size={18} />
+              </button>
+            </header>
+
+            <div className="flex-1 space-y-5 overflow-y-auto p-6 text-sm">
+              {isLoadingDetail || !detailProvider ? (
+                <div className="flex items-center justify-center py-12 text-slate-500">
+                  <LoaderCircle size={20} className="mr-2 animate-spin text-primary" />
+                  Loading provider details...
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center gap-4">
+                    {detailProvider.logoUrl &&
+                    !failedLogoIds[detailProvider.userId] ? (
+                      <img
+                        src={`${API_ORIGIN}${detailProvider.logoUrl}`}
+                        alt={detailProvider.organizationName}
+                        className="h-14 w-14 rounded-xl border border-slate-200 object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-14 w-14 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-base font-bold text-primary">
+                        {getInitials(detailProvider.organizationName)}
+                      </div>
+                    )}
+                    <div>
+                      <p className="font-semibold text-slate-900">
+                        {formatOrganizationType(detailProvider.organizationType)}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        ID: #{detailProvider.userId} • Created{' '}
+                        {formatDate(detailProvider.createdAt)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4 sm:grid-cols-2">
+                    <div>
+                      <p className="text-xs text-slate-500">Representative</p>
+                      <p className="font-semibold text-slate-800">
+                        {detailProvider.representativeName}
+                      </p>
+                      {detailProvider.designation && (
+                        <p className="text-xs text-slate-500">
+                          {detailProvider.designation}
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <p className="text-xs text-slate-500">Email & Phone</p>
+                      <p className="font-semibold text-slate-800">
+                        {detailProvider.email}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {detailProvider.contactPhone || 'No contact phone'}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-slate-500">Registration / TIN</p>
+                      <p className="text-slate-800">
+                        {detailProvider.registrationNo || '—'} /{' '}
+                        {detailProvider.tin || '—'}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-slate-500">Address</p>
+                      <p className="text-slate-800">
+                        {[
+                          detailProvider.street,
+                          detailProvider.barangay,
+                          detailProvider.city,
+                          detailProvider.province,
+                          detailProvider.zipCode,
+                        ]
+                          .filter(Boolean)
+                          .join(', ') || '—'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Documents ({detailProvider.documents.length})
+                    </h3>
+                    {detailProvider.documents.length === 0 ? (
+                      <p className="rounded-lg bg-slate-50 px-3 py-2.5 text-xs text-slate-500">
+                        No documents uploaded yet.
+                      </p>
+                    ) : (
+                      <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                        {detailProvider.documents.map((doc) => (
+                          <li
+                            key={doc.id}
+                            className="flex items-center justify-between gap-3 px-4 py-2.5"
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <FileText
+                                size={16}
+                                className="shrink-0 text-primary"
+                              />
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-semibold text-slate-800">
+                                  {doc.originalFilename}
+                                </p>
+                                <p className="text-[11px] text-slate-500">
+                                  {DOCUMENT_TYPES.find(
+                                    (t) => t.value === doc.docType
+                                  )?.label ?? doc.docType}
+                                </p>
+                              </div>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
           </section>
         </div>
       )}

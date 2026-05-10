@@ -95,6 +95,41 @@ export interface ProviderSummaryItem {
   accountStatus: string;
 }
 
+export interface ProviderDocumentDetail {
+  id: number;
+  docType: ProviderDocumentType;
+  originalFilename: string;
+  mimeType: string | null;
+  fileSizeBytes: number | null;
+  expiresAt: string | null;
+  uploadedAt: string;
+}
+
+export interface ProviderDetail {
+  userId: number;
+  email: string;
+  organizationName: string;
+  organizationType: OrganizationType;
+  parentAgency: string | null;
+  registrationNo: string | null;
+  tin: string | null;
+  street: string | null;
+  barangay: string | null;
+  city: string | null;
+  province: string | null;
+  zipCode: string | null;
+  psgcCode: string | null;
+  website: string | null;
+  description: string | null;
+  representativeName: string;
+  designation: string | null;
+  contactPhone: string | null;
+  logoUrl: string | null;
+  accountStatus: string;
+  createdAt: string;
+  documents: ProviderDocumentDetail[];
+}
+
 export interface PageResponse<T> {
   content: T[];
   number: number;

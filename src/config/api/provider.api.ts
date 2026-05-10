@@ -3,6 +3,7 @@ import type {
   CreatedProvider,
   PageResponse,
   ProviderCreatePayload,
+  ProviderDetail,
   ProviderDocumentRow,
   ProviderSummaryItem,
 } from '../../features/admin/providers/provider.types';
@@ -59,6 +60,9 @@ export const providerApi = {
       `${PROVIDERS_ENDPOINT}/table?${query.toString()}`
     );
   },
+
+  getById: (providerId: number) =>
+    apiClient.get<ProviderDetail>(`${PROVIDERS_ENDPOINT}/${providerId}`),
 
   lock: (providerId: number, payload?: { lockUntil?: string; remarks?: string }) =>
     apiClient.patch(`${PROVIDERS_ENDPOINT}/${providerId}/lock`, payload ?? {}),
