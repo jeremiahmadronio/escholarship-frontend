@@ -1,154 +1,652 @@
-import { useState, type FormEvent } from 'react';
-import { MoreVertical, PlusCircle, X } from 'lucide-react';
-import DataTable, {
-  type DataTableColumn,
-  type DataTableFilter,
-} from '../../components/ui/DataTable';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
+import {
+  Building2,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  LoaderCircle,
+  MoreVertical,
+  PlusCircle,
+  Search,
+  X,
+} from 'lucide-react';
 import StatusBadge from '../../components/ui/StatusBadge';
-import { PROVIDER_ACCOUNTS, type ProviderRow } from './providerData';
+import { API_BASE_URL } from '../../config/constants';
+import { ApiClientError } from '../../config/api/client';
+import { authApi } from '../../config/api/auth.api';
+import { providerApi } from '../../config/api/provider.api';
+import {
+  FormField as ProviderFieldShell,
+  formControlClass,
+  formControlErrorClass,
+} from './components/FormField';
+import ProviderAddressFields from './components/ProviderAddressFields';
+import ProviderDocumentsStep from './components/ProviderDocumentsStep';
+import ProviderLogoUpload from './components/ProviderLogoUpload';
+import {
+  EMPTY_PROVIDER_FORM,
+  ORGANIZATION_TYPES,
+  PROVIDER_FIELD_LIMITS,
+  type CreatedProvider,
+  type ProviderDocumentRow,
+  type ProviderFieldErrors,
+  type ProviderForm,
+  type ProviderFormField,
+  type ProviderSummaryItem,
+} from './providers/provider.types';
+import {
+  toProviderCreatePayload,
+  validateProviderField,
+  validateProviderStepOne,
+  validateProviderStepTwo,
+} from './providers/providerValidation';
 
-type ProviderForm = Pick<ProviderRow, 'name' | 'type' | 'rep' | 'email'>;
+type FormStep = 1 | 2 | 3;
+type StatusTab = 'all' | 'active' | 'disabled';
+type EmailCheckStatus = 'idle' | 'checking' | 'available' | 'taken' | 'unavailable';
 
-const EMPTY_FORM: ProviderForm = {
-  name: '',
-  type: 'Private Foundation',
-  rep: '',
-  email: '',
-};
+const PAGE_SIZE = 6;
+const API_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '');
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const PROVIDER_FILTERS: DataTableFilter<ProviderRow>[] = [
+const STATUS_TABS: { key: StatusTab; label: string }[] = [
   { key: 'all', label: 'All' },
-  {
-    key: 'active',
-    label: 'Active',
-    predicate: (row) => row.status === 'Active',
-  },
-  {
-    key: 'disabled',
-    label: 'Disabled',
-    predicate: (row) => row.status === 'Disabled',
-  },
+  { key: 'active', label: 'Active' },
+  { key: 'disabled', label: 'Disabled' },
 ];
 
-const ProviderAccountsPage = () => {
-  const [providers, setProviders] = useState(() => [...PROVIDER_ACCOUNTS]);
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [form, setForm] = useState<ProviderForm>(EMPTY_FORM);
+const EMAIL_FIELD_NAMES: Record<string, ProviderFormField> = {
+  email: 'email',
+  accountEmail: 'email',
+  registrationNo: 'registrationNo',
+  registrationNumber: 'registrationNo',
+  organizationName: 'organizationName',
+  representativeName: 'representativeName',
+  tin: 'tin',
+  contactPhone: 'contactPhone',
+};
 
-  const toggleProviderStatus = (provider: ProviderRow) => {
-    setProviders((current) =>
-      current.map((item) =>
-        item.id === provider.id
-          ? {
-              ...item,
-              status: item.status === 'Active' ? 'Disabled' : 'Active',
-            }
-          : item
-      )
-    );
-  };
+const formatOrganizationType = (type: string) =>
+  ORGANIZATION_TYPES.find((item) => item.value === type)?.label ?? type;
 
-  const createProvider = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const initials = form.name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((word) => word[0].toUpperCase())
-      .join('');
+const getInitials = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0].toUpperCase())
+    .join('') || 'PR';
 
-    setProviders((current) => [
-      {
-        ...form,
-        id: `prov-${Date.now()}`,
-        code: initials,
-        programs: 0,
-        date: new Intl.DateTimeFormat('en-US', {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
-        }).format(new Date()),
-        status: 'Active',
-      },
-      ...current,
-    ]);
-    setForm(EMPTY_FORM);
-    setIsCreateOpen(false);
-  };
+const formatDate = (iso: string) => {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(date);
+};
 
-  const columns: DataTableColumn<ProviderRow>[] = [
-    {
-      key: 'organization',
-      header: 'Organization',
-      render: (row) => (
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg border border-blue-100 bg-blue-50 text-primary font-bold text-xs flex items-center justify-center shrink-0">
-            {row.code}
-          </div>
-          <div className="min-w-0">
-            <p className="font-semibold text-slate-900">{row.name}</p>
-            <p className="text-xs text-slate-500">{row.type}</p>
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: 'representative',
-      header: 'Representative',
-      render: (row) => (
-        <div>
-          <p className="font-semibold text-slate-800">{row.rep}</p>
-          <p className="text-xs text-slate-500">{row.email}</p>
-        </div>
-      ),
-    },
-    {
-      key: 'programs',
-      header: 'Programs',
-      render: (row) => (
-        <span className="font-bold text-primary">{row.programs}</span>
-      ),
-    },
-    {
-      key: 'date',
-      header: 'Date Created',
-      render: (row) => <span className="text-slate-600">{row.date}</span>,
-    },
-    {
-      key: 'status',
-      header: 'Account Status',
-      render: (row) => (
-        <StatusBadge
-          label={row.status}
-          tone={row.status === 'Active' ? 'success' : 'warning'}
+const statusBadgeProps = (
+  status: string
+): { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' } => {
+  switch (status) {
+    case 'ACTIVE':
+      return { label: 'Active', tone: 'success' };
+    case 'LOCK':
+      return { label: 'Locked', tone: 'danger' };
+    case 'INACTIVE':
+      return { label: 'Disabled', tone: 'warning' };
+    case 'PENDING':
+      return { label: 'Pending', tone: 'neutral' };
+    default:
+      return { label: status, tone: 'neutral' };
+  }
+};
+
+interface ProviderTextFieldProps {
+  field: Exclude<ProviderFormField, 'organizationType'>;
+  label: string;
+  form: ProviderForm;
+  errors: ProviderFieldErrors;
+  required?: boolean;
+  type?: 'text' | 'email' | 'tel' | 'url';
+  inputMode?: 'numeric' | 'tel' | 'url' | 'email';
+  helperText?: string;
+  warningText?: string;
+  disabled: boolean;
+  onChange: (field: ProviderFormField, value: string) => void;
+  onBlur: (field: ProviderFormField) => void;
+  sanitizeDigits?: boolean;
+}
+
+const ProviderTextField = ({
+  field,
+  label,
+  form,
+  errors,
+  required = false,
+  type = 'text',
+  inputMode,
+  helperText,
+  warningText,
+  disabled,
+  onChange,
+  onBlur,
+  sanitizeDigits = false,
+}: ProviderTextFieldProps) => {
+  const value = form[field];
+  const maxLength = PROVIDER_FIELD_LIMITS[field];
+
+  return (
+    <ProviderFieldShell
+      id={field}
+      label={label}
+      required={required}
+      maxLength={maxLength}
+      value={value}
+      helperText={helperText}
+      warningText={warningText}
+      error={errors[field]}
+    >
+      {({ id, ...ariaProps }) => (
+        <input
+          id={id}
+          {...ariaProps}
+          type={type}
+          inputMode={sanitizeDigits ? 'numeric' : inputMode}
+          pattern={sanitizeDigits ? '[0-9]*' : undefined}
+          maxLength={maxLength}
+          value={value}
+          required={required}
+          disabled={disabled}
+          onBlur={() => onBlur(field)}
+          onChange={(event) =>
+            onChange(
+              field,
+              sanitizeDigits
+                ? event.target.value.replace(/\D/g, '')
+                : event.target.value
+            )
+          }
+          className={`${formControlClass} mt-1.5 ${
+            errors[field] ? formControlErrorClass : ''
+          }`}
         />
-      ),
-    },
-    {
-      key: 'actions',
-      header: 'Actions',
-      align: 'right',
-      render: (row) => (
-        <details className="relative inline-block text-left">
-          <summary
-            aria-label={`Actions for ${row.name}`}
-            className="list-none cursor-pointer rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 [&::-webkit-details-marker]:hidden"
-          >
-            <MoreVertical size={17} />
-          </summary>
-          <div className="absolute right-0 z-10 mt-1 w-40 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
-            <button
-              type="button"
-              onClick={() => toggleProviderStatus(row)}
-              className="w-full rounded-md px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
-              {row.status === 'Active' ? 'Disable account' : 'Activate account'}
-            </button>
-          </div>
-        </details>
-      ),
-    },
-  ];
+      )}
+    </ProviderFieldShell>
+  );
+};
+
+const getErrorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : 'Something went wrong. Please try again.';
+
+const ProviderAccountsPage = () => {
+  const [providers, setProviders] = useState<ProviderSummaryItem[]>([]);
+  const [totalElements, setTotalElements] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [currentPage, setCurrentPage] = useState(0);
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [statusTab, setStatusTab] = useState<StatusTab>('all');
+  const [isLoadingTable, setIsLoadingTable] = useState(false);
+  const [tableError, setTableError] = useState('');
+
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [form, setForm] = useState<ProviderForm>({ ...EMPTY_PROVIDER_FORM });
+  const [failedLogoIds, setFailedLogoIds] = useState<Record<number, boolean>>({});
+  const [formStep, setFormStep] = useState<FormStep>(1);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoError, setLogoError] = useState('');
+  const [documents, setDocuments] = useState<ProviderDocumentRow[]>([]);
+  const [clientErrors, setClientErrors] = useState<ProviderFieldErrors>({});
+  const [serverErrors, setServerErrors] = useState<ProviderFieldErrors>({});
+  const [serverBanner, setServerBanner] = useState('');
+  const [emailCheckStatus, setEmailCheckStatus] =
+    useState<EmailCheckStatus>('idle');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [createdProvider, setCreatedProvider] = useState<CreatedProvider | null>(
+    null
+  );
+  const dialogRef = useRef<HTMLElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const formBodyRef = useRef<HTMLDivElement>(null);
+  const pendingFieldFocusRef = useRef<ProviderFormField | null>(null);
+  const submissionLockRef = useRef(false);
+
+  const errors = {
+    ...clientErrors,
+    ...serverErrors,
+    ...(emailCheckStatus === 'taken'
+      ? { email: 'This email is already in use.' }
+      : {}),
+  };
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchInput);
+      setCurrentPage(0);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
+  useEffect(() => {
+    const email = form.email.trim().toLowerCase();
+    if (!isCreateOpen || formStep !== 2 || !EMAIL_PATTERN.test(email)) return;
+
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await authApi.checkEmail(email);
+        if (!response.data) {
+          throw new Error('The server returned an invalid email check response.');
+        }
+        if (!cancelled) {
+          setEmailCheckStatus(
+            response.data.available ? 'available' : 'taken'
+          );
+        }
+      } catch {
+        if (!cancelled) setEmailCheckStatus('unavailable');
+      }
+    }, 450);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [form.email, formStep, isCreateOpen]);
+
+  const fetchProviders = useCallback(async () => {
+    setIsLoadingTable(true);
+    setTableError('');
+    try {
+      const response = await providerApi.getTable({
+        page: currentPage,
+        size: PAGE_SIZE,
+        search: debouncedSearch,
+        status: statusTab,
+      });
+      const pageData = response.data;
+      if (pageData) {
+        setProviders(pageData.content);
+        setTotalElements(pageData.totalElements);
+        setTotalPages(Math.max(1, pageData.totalPages));
+      }
+    } catch (error) {
+      setTableError(getErrorMessage(error));
+    } finally {
+      setIsLoadingTable(false);
+    }
+  }, [currentPage, debouncedSearch, statusTab]);
+
+  useEffect(() => {
+    void fetchProviders();
+  }, [fetchProviders]);
+
+  useEffect(() => {
+    if (!isCreateOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    document.body.style.overflow = 'hidden';
+    closeButtonRef.current?.focus();
+
+    const handleDialogKeys = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeCreateDialog();
+        return;
+      }
+
+      if (event.key !== 'Tab') return;
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((element) => element.getAttribute('aria-hidden') !== 'true');
+
+      if (focusable.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleDialogKeys);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', handleDialogKeys);
+      previouslyFocused?.focus();
+    };
+  }, [isCreateOpen]);
+
+  function updateFormField<K extends keyof ProviderForm>(
+    field: K,
+    value: ProviderForm[K]
+  ) {
+    setForm((current) => ({ ...current, [field]: value }));
+    if (field === 'email') {
+      setEmailCheckStatus(
+        isCreateOpen &&
+          formStep === 2 &&
+          EMAIL_PATTERN.test(String(value).trim())
+          ? 'checking'
+          : 'idle'
+      );
+    }
+    setClientErrors((current) => {
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+    setServerErrors((current) => {
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+    setServerBanner('');
+  }
+
+  const handleFieldBlur = (field: ProviderFormField) => {
+    const message = validateProviderField(form, field);
+    setClientErrors((current) => {
+      const next = { ...current };
+      if (message) next[field] = message;
+      else delete next[field];
+      return next;
+    });
+  };
+
+  function closeCreateDialog() {
+    setIsCreateOpen(false);
+    setForm({ ...EMPTY_PROVIDER_FORM });
+    setFormStep(1);
+    setLogoFile(null);
+    setLogoError('');
+    setDocuments([]);
+    setClientErrors({});
+    setServerErrors({});
+    setServerBanner('');
+    setEmailCheckStatus('idle');
+    setCreatedProvider(null);
+  }
+
+  const openCreateDialog = () => {
+    setForm({ ...EMPTY_PROVIDER_FORM });
+    setFormStep(1);
+    setLogoFile(null);
+    setLogoError('');
+    setDocuments([]);
+    setClientErrors({});
+    setServerErrors({});
+    setServerBanner('');
+    setEmailCheckStatus('idle');
+    setCreatedProvider(null);
+    setIsCreateOpen(true);
+  };
+
+  const handleAccountAction = async (
+    action: () => Promise<unknown>
+  ) => {
+    try {
+      await action();
+      await fetchProviders();
+    } catch (error) {
+      setTableError(getErrorMessage(error));
+    }
+  };
+
+  const focusFirstError = (fieldErrors: ProviderFieldErrors) => {
+    const firstField = Object.keys(fieldErrors)[0] as
+      | ProviderFormField
+      | undefined;
+    if (!firstField) return;
+
+    const targetStep: FormStep =
+      firstField === 'email' ||
+      firstField === 'representativeName' ||
+      firstField === 'designation' ||
+      firstField === 'contactPhone' ||
+      firstField === 'street' ||
+      firstField === 'barangay' ||
+      firstField === 'city' ||
+      firstField === 'province' ||
+      firstField === 'zipCode' ||
+      firstField === 'psgcCode'
+        ? 2
+        : 1;
+
+    pendingFieldFocusRef.current = firstField;
+    if (targetStep !== formStep) {
+      setFormStep(targetStep);
+      return;
+    }
+
+    pendingFieldFocusRef.current = null;
+    requestAnimationFrame(() => {
+      const field = document.getElementById(firstField);
+      field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      field?.focus({ preventScroll: true });
+    });
+  };
+
+  useLayoutEffect(() => {
+    if (!isCreateOpen) return;
+
+    const pendingField = pendingFieldFocusRef.current;
+    if (!pendingField) {
+      if (formBodyRef.current) formBodyRef.current.scrollTop = 0;
+      return;
+    }
+
+    pendingFieldFocusRef.current = null;
+    requestAnimationFrame(() => {
+      const field = document.getElementById(pendingField);
+      field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      field?.focus({ preventScroll: true });
+    });
+  }, [formStep, isCreateOpen]);
+
+  const handleStepSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setServerBanner('');
+
+    if (formStep === 1) {
+      const nextErrors = validateProviderStepOne(form);
+      setClientErrors(nextErrors);
+      if (Object.keys(nextErrors).length > 0) {
+        focusFirstError(nextErrors);
+        return;
+      }
+      if (logoError) {
+        document.getElementById('organizationLogo')?.focus();
+        return;
+      }
+      setFormStep(2);
+      return;
+    }
+
+    if (formStep === 2) {
+      const nextErrors = validateProviderStepTwo(form);
+      if (
+        Object.keys(nextErrors).length === 0 &&
+        emailCheckStatus === 'checking'
+      ) {
+        document.getElementById('email')?.focus();
+        return;
+      }
+      if (emailCheckStatus === 'taken') {
+        nextErrors.email = 'This email is already in use.';
+      }
+      setClientErrors(nextErrors);
+      if (Object.keys(nextErrors).length > 0) {
+        focusFirstError(nextErrors);
+        return;
+      }
+      setFormStep(3);
+      return;
+    }
+
+    void submitProvider();
+  };
+
+  const applyApiFieldErrors = (error: ApiClientError) => {
+    const mapped: ProviderFieldErrors = {};
+    for (const [field, message] of Object.entries(error.fieldErrors)) {
+      const target = EMAIL_FIELD_NAMES[field];
+      if (target) mapped[target] = message;
+    }
+
+    if (error.status === 409 && Object.keys(mapped).length === 0) {
+      const message = error.message.toLowerCase();
+      if (message.includes('email')) mapped.email = error.message;
+      else if (message.includes('registration')) {
+        mapped.registrationNo = error.message;
+      }
+    }
+
+    if (Object.keys(mapped).length > 0) {
+      setServerErrors(mapped);
+      focusFirstError(mapped);
+      setServerBanner('');
+    } else {
+      setServerBanner(error.message);
+    }
+  };
+
+  async function submitProvider(skipDocuments = false) {
+    if (submissionLockRef.current) return;
+    setServerBanner('');
+    const payload = toProviderCreatePayload(form);
+    if (!payload) {
+      setServerBanner('Select an organization type before creating the account.');
+      setFormStep(1);
+      return;
+    }
+
+    const incompleteDocument = !skipDocuments
+      ? documents.find(
+          (document) =>
+            (document.docType || document.file) &&
+            (!document.docType || !document.file)
+        )
+      : undefined;
+    if (incompleteDocument) {
+      setServerBanner(
+        'Complete or remove each document row, or skip documents and add them later.'
+      );
+      return;
+    }
+
+    submissionLockRef.current = true;
+    setIsSubmitting(true);
+    try {
+      let providerId = createdProvider?.id ?? createdProvider?.userId;
+      if (!createdProvider) {
+        const response = await providerApi.create(payload);
+        providerId = response.data?.userId ?? response.data?.id;
+        const created = {
+          ...(providerId ? { id: providerId } : {}),
+          ...(response.data?.userId ? { userId: response.data.userId } : {}),
+        };
+        setCreatedProvider(created);
+
+        if (providerId && logoFile) {
+          await providerApi.uploadLogo(providerId, logoFile);
+        }
+      }
+
+      if (skipDocuments || documents.length === 0) {
+        closeCreateDialog();
+        await fetchProviders();
+        return;
+      }
+
+      if (!providerId) {
+        setServerBanner(
+          'The provider was created, but the server did not return an ID needed to upload documents. You can skip documents and add them later.'
+        );
+        return;
+      }
+
+      const pendingDocuments = documents.filter(
+        (document) =>
+          document.file &&
+          document.docType &&
+          document.status !== 'uploaded'
+      );
+      let failedUploads = 0;
+      for (const document of pendingDocuments) {
+        try {
+          await providerApi.uploadDocument(providerId, document);
+          setDocuments((current) =>
+            current.map((item) =>
+              item.id === document.id
+                ? { ...item, status: 'uploaded', error: undefined }
+                : item
+            )
+          );
+        } catch (error) {
+          failedUploads += 1;
+          const message = getErrorMessage(error);
+          setDocuments((current) =>
+            current.map((item) =>
+              item.id === document.id
+                ? { ...item, status: 'failed', error: message }
+                : item
+            )
+          );
+        }
+      }
+
+      if (failedUploads > 0) {
+        setServerBanner(
+          `The provider account was created, but ${failedUploads} document upload${failedUploads === 1 ? '' : 's'} failed. Review the file status and retry.`
+        );
+        await fetchProviders();
+        return;
+      }
+
+      closeCreateDialog();
+      await fetchProviders();
+    } catch (error) {
+      if (error instanceof ApiClientError) {
+        applyApiFieldErrors(error);
+      } else {
+        setServerBanner(getErrorMessage(error));
+      }
+    } finally {
+      submissionLockRef.current = false;
+      setIsSubmitting(false);
+    }
+  }
+
+  const showFrom = totalElements === 0 ? 0 : currentPage * PAGE_SIZE + 1;
+  const showTo = Math.min((currentPage + 1) * PAGE_SIZE, totalElements);
 
   return (
     <div className="space-y-6">
@@ -163,136 +661,740 @@ const ProviderAccountsPage = () => {
         </div>
         <button
           type="button"
-          onClick={() => setIsCreateOpen(true)}
+          onClick={openCreateDialog}
+          disabled={isSubmitting}
           className="inline-flex w-fit items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-hover"
         >
-          <PlusCircle size={16} />
+          <PlusCircle size={16} aria-hidden="true" />
           Create new provider
         </button>
       </div>
 
-      <DataTable
-        data={providers}
-        columns={columns}
-        rowKey={(row) => row.id}
-        searchPlaceholder="Search organization, rep, or email..."
-        searchFilter={(row, query) =>
-          [row.name, row.rep, row.email].some((value) =>
-            value.toLowerCase().includes(query)
-          )
-        }
-        filters={PROVIDER_FILTERS}
-        pageSize={5}
-      />
+      {tableError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          <p>{tableError}</p>
+          <button
+            type="button"
+            onClick={() => setTableError('')}
+            className="rounded p-1 hover:bg-red-100"
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
+      <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs">
+        <div className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center sm:px-5">
+          <div className="flex w-full items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 transition-all focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 sm:w-72">
+            <Search size={15} className="shrink-0 text-slate-400" />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder="Search organization, rep, or email..."
+              className="w-full bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400"
+            />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={() => setSearchInput('')}
+                aria-label="Clear search"
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="inline-flex rounded-lg bg-slate-100 p-1">
+              {STATUS_TABS.map((tab) => {
+                const active = statusTab === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => {
+                      setStatusTab(tab.key);
+                      setCurrentPage(0);
+                    }}
+                    className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
+                      active
+                        ? 'bg-white text-slate-900 shadow-2xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+            <span className="text-xs font-medium text-slate-400">
+              {totalElements} total
+            </span>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr className="border-y border-slate-200 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th className="px-5 py-3">Organization</th>
+                <th className="px-5 py-3">Representative</th>
+                <th className="px-5 py-3">Programs</th>
+                <th className="px-5 py-3">Date Created</th>
+                <th className="px-5 py-3">Account Status</th>
+                <th className="px-5 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-sm">
+              {isLoadingTable ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-10 text-center text-slate-500">
+                    <span className="inline-flex items-center gap-2">
+                      <LoaderCircle size={16} className="animate-spin text-primary" />
+                      Loading providers...
+                    </span>
+                  </td>
+                </tr>
+              ) : providers.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-10 text-center text-slate-500">
+                    No matching provider accounts found.
+                  </td>
+                </tr>
+              ) : (
+                providers.map((row) => {
+                  const badge = statusBadgeProps(row.accountStatus);
+                  return (
+                    <tr
+                      key={row.userId}
+                      className="transition-colors hover:bg-slate-50/70"
+                    >
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          {row.logoUrl && !failedLogoIds[row.userId] ? (
+                            <img
+                              src={`${API_ORIGIN}${row.logoUrl}`}
+                              alt={row.organizationName}
+                              onError={() =>
+                                setFailedLogoIds((prev) => ({
+                                  ...prev,
+                                  [row.userId]: true,
+                                }))
+                              }
+                              className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-blue-100 bg-blue-50 text-xs font-bold text-primary">
+                              {getInitials(row.organizationName)}
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="font-semibold text-slate-900">
+                              {row.organizationName}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              {formatOrganizationType(row.organizationType)}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <p className="font-semibold text-slate-800">
+                          {row.representativeName}
+                        </p>
+                        <p className="text-xs text-slate-500">{row.email}</p>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <span className="font-bold text-primary">
+                          {row.programsCount}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5 text-slate-600">
+                        {formatDate(row.createdAt)}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <StatusBadge label={badge.label} tone={badge.tone} />
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <details className="relative inline-block text-left">
+                          <summary
+                            aria-label={`Actions for ${row.organizationName}`}
+                            className="list-none cursor-pointer rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 [&::-webkit-details-marker]:hidden"
+                          >
+                            <MoreVertical size={17} />
+                          </summary>
+                          <div className="absolute right-0 z-10 mt-1 w-44 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
+                            {row.accountStatus === 'ACTIVE' ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleAccountAction(() =>
+                                    providerApi.lock(row.userId)
+                                  )
+                                }
+                                className="w-full rounded-md px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
+                              >
+                                Lock account
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleAccountAction(() =>
+                                    providerApi.restore(row.userId)
+                                  )
+                                }
+                                className="w-full rounded-md px-3 py-2 text-left text-xs font-medium text-emerald-700 hover:bg-emerald-50"
+                              >
+                                Restore / Activate
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleAccountAction(() =>
+                                  providerApi.archive(row.userId)
+                                )
+                              }
+                              className="w-full rounded-md px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            >
+                              Archive account
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleAccountAction(() =>
+                                  providerApi.temporaryDelete(row.userId)
+                                )
+                              }
+                              className="w-full rounded-md px-3 py-2 text-left text-xs font-medium text-red-600 hover:bg-red-50"
+                            >
+                              Delete account
+                            </button>
+                          </div>
+                        </details>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-100 px-5 py-3.5 text-xs text-slate-500 sm:flex-row">
+          <p>
+            Showing <span className="font-semibold text-slate-700">{showFrom}</span> to{' '}
+            <span className="font-semibold text-slate-700">{showTo}</span> of{' '}
+            <span className="font-semibold text-slate-700">{totalElements}</span> entries
+          </p>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={currentPage === 0 || isLoadingTable}
+              onClick={() => setCurrentPage((prev) => Math.max(0, prev - 1))}
+              aria-label="Previous page"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronLeft size={15} />
+            </button>
+            <span className="flex h-8 min-w-8 items-center justify-center rounded-lg bg-primary px-2.5 font-semibold text-white">
+              {currentPage + 1}
+            </span>
+            <button
+              type="button"
+              disabled={currentPage + 1 >= totalPages || isLoadingTable}
+              onClick={() =>
+                setCurrentPage((prev) => Math.min(totalPages - 1, prev + 1))
+              }
+              aria-label="Next page"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronRight size={15} />
+            </button>
+          </div>
+        </div>
+      </div>
 
       {isCreateOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-slate-950/50 p-3 backdrop-blur-sm sm:p-6">
           <section
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="create-provider-title"
-            className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl"
+            tabIndex={-1}
+            className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
           >
-            <div className="mb-5 flex items-start justify-between gap-4">
-              <div>
-                <h2
-                  id="create-provider-title"
-                  className="text-lg font-bold text-slate-900"
+            <header className="shrink-0 border-b border-slate-200">
+              <div className="flex items-start justify-between gap-4 px-5 py-4 sm:px-6">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <Building2 size={19} aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
+                      Provider onboarding
+                    </p>
+                    <h2
+                      id="create-provider-title"
+                      className="mt-1 text-lg font-bold tracking-tight text-slate-900"
+                    >
+                      Create provider account
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-500">
+                      Complete organization and primary contact details.
+                      Required fields are marked with *.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  ref={closeButtonRef}
+                  type="button"
+                  onClick={closeCreateDialog}
+                  aria-label="Close dialog"
+                  className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
                 >
-                  Create new provider
-                </h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  Add organization and representative details.
-                </p>
+                  <X size={18} />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsCreateOpen(false)}
-                aria-label="Close dialog"
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              <ol
+                className="flex items-center gap-2 px-5 pb-3 sm:gap-3 sm:px-6"
+                aria-label="Provider creation steps"
               >
-                <X size={18} />
-              </button>
-            </div>
-            <form onSubmit={createProvider} className="space-y-4">
-              <label className="block text-sm font-medium text-slate-700">
-                Organization name
-                <input
-                  required
-                  value={form.name}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      name: event.target.value,
-                    }))
-                  }
-                  className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-                />
-              </label>
-              <label className="block text-sm font-medium text-slate-700">
-                Organization type
-                <select
-                  value={form.type}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      type: event.target.value,
-                    }))
-                  }
-                  className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-                >
-                  <option>Private Foundation</option>
-                  <option>Non-Profit Organization</option>
-                  <option>Corporate Foundation</option>
-                  <option>Government Partner / LGU</option>
-                </select>
-              </label>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="block text-sm font-medium text-slate-700">
-                  Representative
-                  <input
-                    required
-                    value={form.rep}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        rep: event.target.value,
-                      }))
-                    }
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-                  />
-                </label>
-                <label className="block text-sm font-medium text-slate-700">
-                  Email
-                  <input
-                    required
-                    type="email"
-                    value={form.email}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        email: event.target.value,
-                      }))
-                    }
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-                  />
-                </label>
-              </div>
-              <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
+                {[
+                  { step: 1 as const, label: 'Organization' },
+                  { step: 2 as const, label: 'Contact & address' },
+                  { step: 3 as const, label: 'Documents' },
+                ].map(({ step, label }, index) => {
+                  const completed = formStep > step;
+                  const active = formStep === step;
+                  return (
+                    <li
+                      key={step}
+                      className="flex min-w-0 flex-1 items-center gap-2 last:flex-none"
+                      aria-current={active ? 'step' : undefined}
+                    >
+                      <span
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                          active || completed
+                            ? 'bg-primary text-white'
+                            : 'bg-slate-100 text-slate-500'
+                        }`}
+                      >
+                        {completed ? (
+                          <Check size={15} aria-label="Completed" />
+                        ) : (
+                          step
+                        )}
+                      </span>
+                      <span
+                        className={`truncate text-xs font-semibold ${
+                          active
+                            ? 'text-primary'
+                            : completed
+                              ? 'text-slate-600'
+                              : 'text-slate-400'
+                        }`}
+                      >
+                        {label}
+                      </span>
+                      {index < 2 && (
+                        <span
+                          className={`h-px min-w-3 flex-1 ${
+                            completed ? 'bg-primary' : 'bg-slate-200'
+                          }`}
+                          aria-hidden="true"
+                        />
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </header>
+
+            {serverBanner && (
+              <div
+                role="alert"
+                className="mx-4 mt-4 flex shrink-0 items-start justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700 sm:mx-6"
+              >
+                <p>{serverBanner}</p>
                 <button
                   type="button"
-                  onClick={() => setIsCreateOpen(false)}
-                  className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  onClick={() => setServerBanner('')}
+                  aria-label="Dismiss error"
+                  className="shrink-0 rounded p-0.5 hover:bg-red-100"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-hover"
-                >
-                  Create provider
+                  <X size={16} />
                 </button>
               </div>
+            )}
+
+            <form
+              noValidate
+              onSubmit={handleStepSubmit}
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <div
+                ref={formBodyRef}
+                className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6"
+              >
+                {formStep === 1 && (
+                  <div className="space-y-5">
+                    <ProviderLogoUpload
+                      file={logoFile}
+                      error={logoError}
+                      disabled={isSubmitting}
+                      onChange={(file) => {
+                        setLogoFile(file);
+                        setLogoError('');
+                      }}
+                      onError={setLogoError}
+                    />
+
+                    <section className="space-y-3">
+                      <h3 className="text-sm font-bold text-slate-900">
+                        About the organization
+                      </h3>
+                      <ProviderFieldShell
+                        id="description"
+                        label="Description"
+                        maxLength={PROVIDER_FIELD_LIMITS.description}
+                        value={form.description}
+                      >
+                        {({ id, ...ariaProps }) => (
+                          <textarea
+                            id={id}
+                            {...ariaProps}
+                            rows={3}
+                            maxLength={PROVIDER_FIELD_LIMITS.description}
+                            value={form.description}
+                            disabled={isSubmitting}
+                            onChange={(event) =>
+                              updateFormField('description', event.target.value)
+                            }
+                            className={`mt-1.5 min-h-24 w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:bg-slate-50`}
+                          />
+                        )}
+                      </ProviderFieldShell>
+                    </section>
+
+                    <section className="space-y-4 border-t border-slate-200 pt-5">
+                      <h3 className="text-sm font-bold text-slate-900">
+                        Organization details
+                      </h3>
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <ProviderTextField
+                          field="organizationName"
+                          label="Organization name"
+                          form={form}
+                          errors={errors}
+                          required
+                          disabled={isSubmitting}
+                          onChange={updateFormField}
+                          onBlur={handleFieldBlur}
+                        />
+                        <ProviderFieldShell
+                          id="organizationType"
+                          label="Organization type"
+                          required
+                          error={errors.organizationType}
+                        >
+                          {({ id, ...ariaProps }) => (
+                            <select
+                              id={id}
+                              {...ariaProps}
+                              value={form.organizationType}
+                              required
+                              disabled={isSubmitting}
+                              onBlur={() => handleFieldBlur('organizationType')}
+                              onChange={(event) => {
+                                const selected = ORGANIZATION_TYPES.find(
+                                  (item) => item.value === event.target.value
+                                )?.value ?? '';
+                                updateFormField('organizationType', selected);
+                              }}
+                              className={`${formControlClass} mt-1.5 ${
+                                errors.organizationType
+                                  ? formControlErrorClass
+                                  : ''
+                              }`}
+                            >
+                              <option value="">Select type</option>
+                              {ORGANIZATION_TYPES.map((item) => (
+                                <option key={item.value} value={item.value}>
+                                  {item.label}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </ProviderFieldShell>
+                        <ProviderTextField
+                          field="parentAgency"
+                          label="Parent agency"
+                          form={form}
+                          errors={errors}
+                          disabled={isSubmitting}
+                          onChange={updateFormField}
+                          onBlur={handleFieldBlur}
+                        />
+                        <ProviderTextField
+                          field="registrationNo"
+                          label="Registration number"
+                          form={form}
+                          errors={errors}
+                          helperText="Letters, numbers, dashes, slashes, periods, and spaces are allowed."
+                          disabled={isSubmitting}
+                          onChange={updateFormField}
+                          onBlur={handleFieldBlur}
+                        />
+                        <ProviderTextField
+                          field="tin"
+                          label="Tax Identification Number (TIN)"
+                          form={form}
+                          errors={errors}
+                          helperText="Enter 9 or 12 digits; dashes are allowed."
+                          disabled={isSubmitting}
+                          onChange={updateFormField}
+                          onBlur={handleFieldBlur}
+                        />
+                        <ProviderTextField
+                          field="website"
+                          label="Website"
+                          type="url"
+                          inputMode="url"
+                          helperText="Include http:// or https://."
+                          form={form}
+                          errors={errors}
+                          disabled={isSubmitting}
+                          onChange={updateFormField}
+                          onBlur={handleFieldBlur}
+                        />
+                      </div>
+                    </section>
+                  </div>
+                )}
+
+                {formStep === 2 && (
+                  <div className="space-y-5">
+                    <section className="space-y-4">
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900">
+                          Primary contact
+                        </h3>
+                        <p className="mt-1 text-xs text-slate-500">
+                          Contact information for the provider account.
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <ProviderTextField
+                          field="representativeName"
+                          label="Representative name"
+                          form={form}
+                          errors={errors}
+                          required
+                          disabled={isSubmitting}
+                          onChange={updateFormField}
+                          onBlur={handleFieldBlur}
+                        />
+                        <ProviderTextField
+                          field="designation"
+                          label="Designation"
+                          form={form}
+                          errors={errors}
+                          disabled={isSubmitting}
+                          onChange={updateFormField}
+                          onBlur={handleFieldBlur}
+                        />
+                        <ProviderFieldShell
+                          id="contactPhone"
+                          label="Contact phone"
+                          maxLength={PROVIDER_FIELD_LIMITS.contactPhone}
+                          value={form.contactPhone}
+                          helperText="Enter 10 digits after +63 (e.g. 9171234567)."
+                          error={errors.contactPhone}
+                        >
+                          {({ id, ...ariaProps }) => (
+                            <div
+                              className={`mt-1.5 flex items-stretch overflow-hidden rounded-lg border bg-white transition focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 ${
+                                errors.contactPhone
+                                  ? 'border-red-400'
+                                  : 'border-slate-300'
+                              }`}
+                            >
+                              <span className="flex select-none items-center border-r border-slate-300 bg-slate-100 px-3 text-xs font-semibold text-slate-600">
+                                +63
+                              </span>
+                              <input
+                                id={id}
+                                {...ariaProps}
+                                type="tel"
+                                inputMode="numeric"
+                                maxLength={PROVIDER_FIELD_LIMITS.contactPhone}
+                                placeholder="9171234567"
+                                value={form.contactPhone}
+                                disabled={isSubmitting}
+                                onBlur={() => handleFieldBlur('contactPhone')}
+                                onChange={(event) =>
+                                  updateFormField(
+                                    'contactPhone',
+                                    event.target.value
+                                      .replace(/\D/g, '')
+                                      .slice(0, PROVIDER_FIELD_LIMITS.contactPhone)
+                                  )
+                                }
+                                className="h-11 w-full border-0 bg-transparent px-3 text-sm text-slate-800 outline-none placeholder:text-slate-400 disabled:bg-slate-50"
+                              />
+                            </div>
+                          )}
+                        </ProviderFieldShell>
+                        <ProviderTextField
+                          field="email"
+                          label="Account email"
+                          type="email"
+                          inputMode="email"
+                          helperText={
+                            emailCheckStatus === 'checking'
+                              ? 'Checking email availability…'
+                              : emailCheckStatus === 'available'
+                                ? 'Email is available. A temporary password will be sent to this email.'
+                                : emailCheckStatus === 'unavailable'
+                                  ? 'Could not check availability right now. You can continue; the server will verify it when submitted.'
+                                  : 'A temporary password will be generated and sent to this email.'
+                          }
+                          form={form}
+                          errors={errors}
+                          required
+                          disabled={isSubmitting}
+                          onChange={updateFormField}
+                          onBlur={handleFieldBlur}
+                        />
+                      </div>
+                    </section>
+
+                    <section className="space-y-4 border-t border-slate-200 pt-5">
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900">
+                          Organization address
+                        </h3>
+                        <p className="mt-1 text-xs text-slate-500">
+                          Select an area, city or municipality, and barangay.
+                          Barangay options load after a city is selected.
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <ProviderTextField
+                          field="street"
+                          label="Street"
+                          form={form}
+                          errors={errors}
+                          disabled={isSubmitting}
+                          onChange={updateFormField}
+                          onBlur={handleFieldBlur}
+                        />
+                        <ProviderTextField
+                          field="zipCode"
+                          label="ZIP code"
+                          form={form}
+                          errors={errors}
+                          helperText="4 digits."
+                          disabled={isSubmitting}
+                          onChange={updateFormField}
+                          onBlur={handleFieldBlur}
+                          sanitizeDigits
+                        />
+                        <ProviderAddressFields
+                          province={form.province}
+                          city={form.city}
+                          barangay={form.barangay}
+                          psgcCode={form.psgcCode}
+                          errors={{
+                            province: errors.province,
+                            city: errors.city,
+                            barangay: errors.barangay,
+                            psgcCode: errors.psgcCode,
+                          }}
+                          onChange={(field, value) =>
+                            updateFormField(field, value)
+                          }
+                          onBlur={handleFieldBlur}
+                        />
+                      </div>
+                    </section>
+                  </div>
+                )}
+
+                {formStep === 3 && (
+                  <ProviderDocumentsStep
+                    organizationType={
+                      form.organizationType || 'PRIVATE_FOUNDATION'
+                    }
+                    documents={documents}
+                    disabled={isSubmitting}
+                    onChange={setDocuments}
+                  />
+                )}
+              </div>
+
+              <footer className="flex shrink-0 items-center justify-end gap-3 border-t border-slate-200 bg-white px-4 py-4 sm:px-6">
+                {formStep > 1 && (
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => {
+                      const nextStep = formStep === 3 ? 2 : 1;
+                      if (
+                        nextStep === 2 &&
+                        EMAIL_PATTERN.test(form.email.trim())
+                      ) {
+                        setEmailCheckStatus('checking');
+                      }
+                      setFormStep(nextStep);
+                    }}
+                    className="h-11 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    Back
+                  </button>
+                )}
+                {formStep === 3 && (
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => void submitProvider(true)}
+                    className="h-11 rounded-lg px-3 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    Skip documents
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  disabled={
+                    isSubmitting ||
+                    (formStep === 2 && emailCheckStatus === 'checking')
+                  }
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isSubmitting && (
+                    <LoaderCircle
+                      size={16}
+                      className="animate-spin"
+                      aria-hidden="true"
+                    />
+                  )}
+                  {formStep === 1
+                    ? 'Continue'
+                    : formStep === 2
+                      ? 'Continue to documents'
+                      : createdProvider
+                        ? 'Retry failed uploads'
+                        : 'Create provider account'}
+                </button>
+              </footer>
             </form>
           </section>
         </div>

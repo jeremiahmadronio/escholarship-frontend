@@ -1,0 +1,77 @@
+import { apiClient } from './client';
+import type {
+  CreatedProvider,
+  PageResponse,
+  ProviderCreatePayload,
+  ProviderDocumentRow,
+  ProviderSummaryItem,
+} from '../../features/admin/providers/provider.types';
+
+const PROVIDERS_ENDPOINT = '/providers';
+
+export const providerApi = {
+  create: (provider: ProviderCreatePayload) =>
+    apiClient.post<CreatedProvider>(PROVIDERS_ENDPOINT, provider),
+
+  uploadLogo: (providerId: number, logo: File) => {
+    const payload = new FormData();
+    payload.append('file', logo, logo.name);
+    return apiClient.postFormData<CreatedProvider>(
+      `${PROVIDERS_ENDPOINT}/${providerId}/logo`,
+      payload
+    );
+  },
+
+  uploadDocument: (providerId: number, document: ProviderDocumentRow) => {
+    if (!document.file || !document.docType) {
+      throw new Error('A document type and file are required for upload.');
+    }
+
+    const payload = new FormData();
+    payload.append('docType', document.docType);
+    payload.append('file', document.file, document.file.name);
+    if (document.expiresAt) {
+      payload.append('expiresAt', document.expiresAt);
+    }
+
+    return apiClient.postFormData(
+      `${PROVIDERS_ENDPOINT}/${providerId}/documents`,
+      payload
+    );
+  },
+
+  getTable: (params: {
+    page?: number;
+    size?: number;
+    search?: string;
+    status?: string;
+  }) => {
+    const query = new URLSearchParams();
+    query.set('page', String(params.page ?? 0));
+    query.set('size', String(params.size ?? 6));
+    if (params.search?.trim()) {
+      query.set('search', params.search.trim());
+    }
+    if (params.status && params.status !== 'all') {
+      query.set('status', params.status.toUpperCase());
+    }
+    return apiClient.get<PageResponse<ProviderSummaryItem>>(
+      `${PROVIDERS_ENDPOINT}/table?${query.toString()}`
+    );
+  },
+
+  lock: (providerId: number, payload?: { lockUntil?: string; remarks?: string }) =>
+    apiClient.patch(`${PROVIDERS_ENDPOINT}/${providerId}/lock`, payload ?? {}),
+
+  archive: (providerId: number, remarks?: string) =>
+    apiClient.patch(`${PROVIDERS_ENDPOINT}/${providerId}/archive`, { remarks }),
+
+  temporaryDelete: (providerId: number, remarks?: string) =>
+    apiClient.delete(`${PROVIDERS_ENDPOINT}/${providerId}/temporary`, { remarks }),
+
+  permanentDelete: (providerId: number, remarks?: string) =>
+    apiClient.delete(`${PROVIDERS_ENDPOINT}/${providerId}/permanent`, { remarks }),
+
+  restore: (providerId: number, remarks?: string) =>
+    apiClient.patch(`${PROVIDERS_ENDPOINT}/${providerId}/restore`, { remarks }),
+};

@@ -1,6 +1,22 @@
 import { API_BASE_URL, STORAGE_KEYS } from '../constants';
 import type { ApiResponse, ErrorResponse } from '../../types';
 
+export class ApiClientError extends Error {
+  public readonly status: number;
+  public readonly fieldErrors: Record<string, string>;
+
+  constructor(
+    message: string,
+    status: number,
+    fieldErrors: Record<string, string> = {}
+  ) {
+    super(message);
+    this.name = 'ApiClientError';
+    this.status = status;
+    this.fieldErrors = fieldErrors;
+  }
+}
+
 async function request<T>(
   endpoint: string,
   options: RequestInit = {}
@@ -29,11 +45,14 @@ async function request<T>(
 
   if (!response.ok) {
     const err = body as ErrorResponse | null;
-    if (err?.fieldErrors) {
-      const firstError = Object.values(err.fieldErrors)[0];
-      if (firstError) throw new Error(firstError);
-    }
-    throw new Error(err?.message || `Request failed (${response.status})`);
+    const firstFieldError = err?.fieldErrors
+      ? Object.values(err.fieldErrors)[0]
+      : undefined;
+    throw new ApiClientError(
+      firstFieldError || err?.message || `Request failed (${response.status})`,
+      response.status,
+      err?.fieldErrors
+    );
   }
 
   return body as ApiResponse<T>;
@@ -48,11 +67,27 @@ export const apiClient = {
       body: payload !== undefined ? JSON.stringify(payload) : undefined,
     }),
 
+  postFormData: <T>(endpoint: string, payload: FormData) =>
+    request<T>(endpoint, {
+      method: 'POST',
+      body: payload,
+    }),
+
   put: <T>(endpoint: string, payload?: unknown) =>
     request<T>(endpoint, {
       method: 'PUT',
       body: payload !== undefined ? JSON.stringify(payload) : undefined,
     }),
 
-  delete: <T>(endpoint: string) => request<T>(endpoint, { method: 'DELETE' }),
+  patch: <T>(endpoint: string, payload?: unknown) =>
+    request<T>(endpoint, {
+      method: 'PATCH',
+      body: payload !== undefined ? JSON.stringify(payload) : undefined,
+    }),
+
+  delete: <T>(endpoint: string, payload?: unknown) =>
+    request<T>(endpoint, {
+      method: 'DELETE',
+      body: payload !== undefined ? JSON.stringify(payload) : undefined,
+    }),
 };
