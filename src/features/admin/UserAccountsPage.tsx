@@ -1,214 +1,434 @@
-import { useState } from 'react';
-import { MoreVertical } from 'lucide-react';
-import DataTable, {
-  type DataTableColumn,
-  type DataTableFilter,
-} from '../../components/ui/DataTable';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+} from 'react';
+import { createPortal } from 'react-dom';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  LoaderCircle,
+  MoreVertical,
+  Search,
+  X,
+} from 'lucide-react';
 import StatusBadge from '../../components/ui/StatusBadge';
+import { studentApi, type StudentSummaryItem } from '../../config/api/student.api';
 
-type LoginMethod = 'Manual Login' | 'Continue with Google';
-type UserStatus = 'Active' | 'Suspended';
+type LoginMethodFilter = 'ALL' | 'MANUAL' | 'GOOGLE';
 
-interface UserRow {
-  id: string;
-  initials: string;
-  name: string;
-  email: string;
-  loginMethod: LoginMethod;
-  registrationDate: string;
-  lastActive: string;
-  status: UserStatus;
-}
+const PAGE_SIZE = 6;
 
-const INITIAL_USERS: UserRow[] = [
-  {
-    id: 'user-1',
-    initials: 'AR',
-    name: 'Alyssa Ramos',
-    email: 'alyssa.ramos@email.com',
-    loginMethod: 'Manual Login',
-    registrationDate: 'May 27, 2026',
-    lastActive: '2 hours ago',
-    status: 'Active',
-  },
-  {
-    id: 'user-2',
-    initials: 'JDC',
-    name: 'Janelle Dela Cruz',
-    email: 'janelle.dc@email.com',
-    loginMethod: 'Continue with Google',
-    registrationDate: 'May 22, 2026',
-    lastActive: '6 days ago',
-    status: 'Suspended',
-  },
-  {
-    id: 'user-3',
-    initials: 'KB',
-    name: 'Kian Bautista',
-    email: 'kian.bautista@email.com',
-    loginMethod: 'Manual Login',
-    registrationDate: 'May 15, 2026',
-    lastActive: 'Today',
-    status: 'Active',
-  },
-  {
-    id: 'user-4',
-    initials: 'MS',
-    name: 'Maria Santos',
-    email: 'maria.santos@email.com',
-    loginMethod: 'Continue with Google',
-    registrationDate: 'May 12, 2026',
-    lastActive: 'Yesterday',
-    status: 'Active',
-  },
-  {
-    id: 'user-5',
-    initials: 'PM',
-    name: 'Paolo Mendoza',
-    email: 'paolo.mendoza@email.com',
-    loginMethod: 'Manual Login',
-    registrationDate: 'May 10, 2026',
-    lastActive: '3 days ago',
-    status: 'Active',
-  },
-];
+const toTitleCase = (value: string) =>
+  value
+    .trim()
+    .replace(/\S+/g, (word) => word[0].toUpperCase() + word.slice(1).toLowerCase());
 
-const LOGIN_METHOD_FILTERS: DataTableFilter<UserRow>[] = [
-  { key: 'all', label: 'All Methods' },
-  {
-    key: 'manual',
-    label: 'Manual Login',
-    predicate: (row) => row.loginMethod === 'Manual Login',
-  },
-  {
-    key: 'google',
-    label: 'Continue with Google',
-    predicate: (row) => row.loginMethod === 'Continue with Google',
-  },
-];
+const getInitials = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0].toUpperCase())
+    .join('') || 'ST';
+
+const formatDate = (iso: string) => {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(date);
+};
+
+const formatLastActive = (iso: string | null) => {
+  if (!iso) return 'Never';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+
+  const diffMs = Date.now() - date.getTime();
+  const diffMins = Math.floor(diffMs / 60000);
+  if (diffMins < 1) return 'Just now';
+  if (diffMins < 60) return `${diffMins}m ago`;
+
+  const diffHours = Math.floor(diffMins / 60);
+  if (diffHours < 24) return `${diffHours} ${diffHours === 1 ? 'hour' : 'hours'} ago`;
+
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays === 1) return 'Yesterday';
+  if (diffDays < 7) return `${diffDays} days ago`;
+
+  return formatDate(iso);
+};
+
+const statusBadgeProps = (
+  status: string
+): { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' } => {
+  switch (status) {
+    case 'ACTIVE':
+      return { label: 'Active', tone: 'success' };
+    case 'LOCK':
+      return { label: 'Locked', tone: 'danger' };
+    case 'INACTIVE':
+      return { label: 'Disabled', tone: 'warning' };
+    case 'PENDING':
+      return { label: 'Pending', tone: 'neutral' };
+    default:
+      return { label: status, tone: 'neutral' };
+  }
+};
 
 const UserAccountsPage = () => {
-  const [users, setUsers] = useState(INITIAL_USERS);
+  const [students, setStudents] = useState<StudentSummaryItem[]>([]);
+  const [totalElements, setTotalElements] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [currentPage, setCurrentPage] = useState(0);
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [loginMethod, setLoginMethod] = useState<LoginMethodFilter>('ALL');
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [failedPhotoIds, setFailedPhotoIds] = useState<Record<number, boolean>>({});
+  const [openMenu, setOpenMenu] = useState<{
+    row: StudentSummaryItem;
+    top: number;
+    left: number;
+    openUp: boolean;
+  } | null>(null);
+  const actionMenuRef = useRef<HTMLDivElement>(null);
 
-  const toggleUserStatus = (user: UserRow) => {
-    setUsers((current) =>
-      current.map((item) =>
-        item.id === user.id
-          ? {
-              ...item,
-              status: item.status === 'Active' ? 'Suspended' : 'Active',
-            }
-          : item
-      )
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchInput);
+      setCurrentPage(0);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
+  useEffect(() => {
+    if (!openMenu) return;
+
+    const handlePointerDown = (event: globalThis.MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (actionMenuRef.current?.contains(target)) return;
+      if (target?.closest('[data-student-menu-trigger="true"]')) return;
+      setOpenMenu(null);
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenMenu(null);
+    };
+    const handleScroll = () => setOpenMenu(null);
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleEscape);
+    window.addEventListener('scroll', handleScroll, true);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleEscape);
+      window.removeEventListener('scroll', handleScroll, true);
+    };
+  }, [openMenu]);
+
+  const fetchStudents = useCallback(async () => {
+    setIsLoading(true);
+    setErrorMessage('');
+    try {
+      const response = await studentApi.getTable({
+        page: currentPage,
+        size: PAGE_SIZE,
+        search: debouncedSearch,
+        loginMethod,
+      });
+      const pageData = response.data;
+      if (pageData) {
+        setStudents(pageData.content);
+        setTotalElements(pageData.totalElements);
+        setTotalPages(Math.max(1, pageData.totalPages));
+      }
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : 'Unable to load student accounts.'
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, [currentPage, debouncedSearch, loginMethod]);
+
+  useEffect(() => {
+    void fetchStudents();
+  }, [fetchStudents]);
+
+  const toggleActionMenu = (
+    event: MouseEvent<HTMLButtonElement>,
+    row: StudentSummaryItem
+  ) => {
+    if (openMenu?.row.userId === row.userId) {
+      setOpenMenu(null);
+      return;
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    const menuWidth = 176;
+    const menuHeight = 60;
+    const openUp =
+      window.innerHeight - rect.bottom < menuHeight && rect.top > menuHeight;
+    const left = Math.max(
+      12,
+      Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 12)
     );
+    const top = openUp ? rect.top - 6 : rect.bottom + 6;
+    setOpenMenu({ row, top, left, openUp });
   };
 
-  const columns: DataTableColumn<UserRow>[] = [
-    {
-      key: 'user',
-      header: 'User',
-      render: (row) => (
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-xs font-bold text-slate-700">
-            {row.initials}
-          </div>
-          <div className="min-w-0">
-            <p className="font-semibold text-slate-900">{row.name}</p>
-            <p className="text-xs text-slate-500">{row.email}</p>
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: 'loginMethod',
-      header: 'Login Method',
-      render: (row) => (
-        <span className="whitespace-nowrap text-sm font-medium text-slate-700">
-          {row.loginMethod}
-        </span>
-      ),
-    },
-    {
-      key: 'registrationDate',
-      header: 'Registration Date',
-      render: (row) => (
-        <span className="whitespace-nowrap text-slate-600">
-          {row.registrationDate}
-        </span>
-      ),
-    },
-    {
-      key: 'lastActive',
-      header: 'Last Active',
-      render: (row) => (
-        <span className="whitespace-nowrap text-slate-600">
-          {row.lastActive}
-        </span>
-      ),
-    },
-    {
-      key: 'status',
-      header: 'Status',
-      render: (row) => (
-        <StatusBadge
-          label={row.status}
-          tone={row.status === 'Active' ? 'success' : 'danger'}
-        />
-      ),
-    },
-    {
-      key: 'actions',
-      header: 'Actions',
-      align: 'right',
-      render: (row) => (
-        <details className="relative inline-block text-left">
-          <summary
-            aria-label={`Actions for ${row.name}`}
-            className="list-none cursor-pointer rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 [&::-webkit-details-marker]:hidden"
-          >
-            <MoreVertical size={17} />
-          </summary>
-          <div className="absolute right-0 z-10 mt-1 w-40 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
-            <button
-              type="button"
-              onClick={() => toggleUserStatus(row)}
-              className="w-full rounded-md px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
-              {row.status === 'Active' ? 'Suspend account' : 'Restore account'}
-            </button>
-          </div>
-        </details>
-      ),
-    },
-  ];
+  const showFrom = totalElements === 0 ? 0 : currentPage * PAGE_SIZE + 1;
+  const showTo = Math.min((currentPage + 1) * PAGE_SIZE, totalElements);
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
-          All user accounts
+          Student accounts
         </h1>
         <p className="mt-0.5 text-sm text-slate-500">
           Review student accounts, sign-in methods, activity, and platform access.
         </p>
       </div>
 
-      <DataTable
-        data={users}
-        columns={columns}
-        rowKey={(row) => row.id}
-        searchPlaceholder="Search name or email..."
-        searchFilter={(row, query) =>
-          [row.name, row.email].some((value) =>
-            value.toLowerCase().includes(query)
-          )
-        }
-        filters={LOGIN_METHOD_FILTERS}
-        filterVariant="select"
-        filterLabel="Sign-in:"
-        showFilterCount={false}
-        pageSize={6}
-      />
+      {errorMessage && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          <p>{errorMessage}</p>
+          <button
+            type="button"
+            onClick={() => setErrorMessage('')}
+            className="rounded p-1 hover:bg-red-100"
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
+      <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs">
+        <div className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center sm:px-5">
+          <div className="flex w-full items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 transition-all focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 sm:w-72">
+            <Search size={15} className="shrink-0 text-slate-400" />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder="Search name or email..."
+              className="w-full bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400"
+            />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={() => setSearchInput('')}
+                aria-label="Clear search"
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 text-xs">
+            <label htmlFor="student-login-method" className="font-medium text-slate-500">
+              Sign-in:
+            </label>
+            <select
+              id="student-login-method"
+              value={loginMethod}
+              onChange={(event) => {
+                setLoginMethod(event.target.value as LoginMethodFilter);
+                setCurrentPage(0);
+              }}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+            >
+              <option value="ALL">All Methods</option>
+              <option value="MANUAL">Manual Login</option>
+              <option value="GOOGLE">Continue with Google</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr className="border-y border-slate-200 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th className="px-5 py-3">User</th>
+                <th className="px-5 py-3">Login Method</th>
+                <th className="px-5 py-3">Registration Date</th>
+                <th className="px-5 py-3">Last Active</th>
+                <th className="px-5 py-3">Status</th>
+                <th className="px-5 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-sm">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-10 text-center text-slate-500">
+                    <span className="inline-flex items-center gap-2">
+                      <LoaderCircle size={16} className="animate-spin text-primary" />
+                      Loading student accounts...
+                    </span>
+                  </td>
+                </tr>
+              ) : students.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-10 text-center text-slate-500">
+                    No matching student accounts found.
+                  </td>
+                </tr>
+              ) : (
+                students.map((row) => {
+                  const badge = statusBadgeProps(row.accountStatus);
+                  const displayName = toTitleCase(row.fullName);
+                  return (
+                    <tr
+                      key={row.userId}
+                      className="transition-colors hover:bg-slate-50/70"
+                    >
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          {row.photoUrl && !failedPhotoIds[row.userId] ? (
+                            <img
+                              src={row.photoUrl}
+                              alt={displayName}
+                              onError={() =>
+                                setFailedPhotoIds((prev) => ({
+                                  ...prev,
+                                  [row.userId]: true,
+                                }))
+                              }
+                              className="h-10 w-10 shrink-0 rounded-full border border-slate-200 object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-xs font-bold text-slate-700">
+                              {getInitials(displayName)}
+                            </div>
+                          )}
+                          <div className="min-w-0 max-w-[220px]">
+                            <p
+                              title={displayName}
+                              className="truncate font-semibold text-slate-900"
+                            >
+                              {displayName}
+                            </p>
+                            <p
+                              title={row.email}
+                              className="truncate text-xs text-slate-500"
+                            >
+                              {row.email}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <span className="whitespace-nowrap text-sm font-medium text-slate-700">
+                          {row.loginMethod === 'GOOGLE'
+                            ? 'Continue with Google'
+                            : 'Manual Login'}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5 whitespace-nowrap text-slate-600">
+                        {formatDate(row.createdAt)}
+                      </td>
+                      <td className="px-5 py-3.5 whitespace-nowrap text-slate-600">
+                        {formatLastActive(row.lastLoginAt)}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <StatusBadge label={badge.label} tone={badge.tone} />
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <button
+                          type="button"
+                          data-student-menu-trigger="true"
+                          aria-label={`Actions for ${displayName}`}
+                          aria-expanded={openMenu?.row.userId === row.userId}
+                          onClick={(event) => toggleActionMenu(event, row)}
+                          className="inline-flex cursor-pointer rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                        >
+                          <MoreVertical size={17} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-100 px-5 py-3.5 text-xs text-slate-500 sm:flex-row">
+          <p>
+            Showing <span className="font-semibold text-slate-700">{showFrom}</span> to{' '}
+            <span className="font-semibold text-slate-700">{showTo}</span> of{' '}
+            <span className="font-semibold text-slate-700">{totalElements}</span> entries
+          </p>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={currentPage === 0 || isLoading}
+              onClick={() => setCurrentPage((prev) => Math.max(0, prev - 1))}
+              aria-label="Previous page"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronLeft size={15} />
+            </button>
+            <span className="flex h-8 min-w-8 items-center justify-center rounded-lg bg-primary px-2.5 font-semibold text-white">
+              {currentPage + 1}
+            </span>
+            <button
+              type="button"
+              disabled={currentPage + 1 >= totalPages || isLoading}
+              onClick={() =>
+                setCurrentPage((prev) => Math.min(totalPages - 1, prev + 1))
+              }
+              aria-label="Next page"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronRight size={15} />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {openMenu &&
+        createPortal(
+          <div
+            ref={actionMenuRef}
+            role="menu"
+            style={{
+              position: 'fixed',
+              top: openMenu.top,
+              left: openMenu.left,
+              transform: openMenu.openUp ? 'translateY(-100%)' : undefined,
+            }}
+            className="z-[70] w-44 rounded-xl border border-slate-200/90 bg-white p-1.5 shadow-lg"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpenMenu(null);
+              }}
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50"
+            >
+              <Eye size={15} className="text-slate-500" />
+              View Details
+            </button>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

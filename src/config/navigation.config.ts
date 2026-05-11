@@ -168,7 +168,7 @@ export const ROLE_PORTAL_CONFIG: Record<Role, RolePortalConfig> = {
             icon: Building2,
           },
           {
-            label: 'User Accounts',
+            label: 'Student Accounts',
             path: '/admin/users',
             icon: Users,
           },
