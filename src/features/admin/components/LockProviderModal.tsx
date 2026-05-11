@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { LoaderCircle, Lock, X } from 'lucide-react';
+import { LoaderCircle, X } from 'lucide-react';
 import { formControlClass } from './FormField';
 
 interface LockProviderModalProps {
@@ -89,25 +89,20 @@ const LockProviderModal = ({
         className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl outline-none"
       >
         <header className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-              <Lock size={18} aria-hidden="true" />
-            </div>
-            <div>
-              <h2
-                id="lock-provider-title"
-                className="text-base font-bold text-slate-900"
-              >
-                Lock provider account
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Restrict access for{' '}
-                <span className="font-semibold text-slate-700">
-                  {organizationName}
-                </span>
-                .
-              </p>
-            </div>
+          <div>
+            <h2
+              id="lock-provider-title"
+              className="text-base font-bold text-slate-900"
+            >
+              Lock provider account
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Restrict access for{' '}
+              <span className="font-semibold text-slate-700">
+                {organizationName}
+              </span>
+              .
+            </p>
           </div>
           <button
             type="button"
@@ -192,12 +187,10 @@ const LockProviderModal = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-amber-600 px-4 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isSubmitting ? (
+              {isSubmitting && (
                 <LoaderCircle size={14} className="animate-spin" />
-              ) : (
-                <Lock size={14} />
               )}
               {isSubmitting ? 'Locking…' : 'Lock account'}
             </button>
