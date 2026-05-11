@@ -39,7 +39,7 @@ export function DataTable<T>({
   filterVariant = 'tabs',
   filterLabel,
   showFilterCount = true,
-  pageSize = 10,
+  pageSize = 6,
   emptyMessage = 'No matching records found.',
 }: DataTableProps<T>) {
   const [query, setQuery] = useState('');
@@ -67,6 +67,7 @@ export function DataTable<T>({
   const safePage = Math.min(page, totalPages);
   const startIndex = (safePage - 1) * pageSize;
   const paginatedRows = filteredData.slice(startIndex, startIndex + pageSize);
+  const placeholderCount = Math.max(0, pageSize - paginatedRows.length);
 
   const showFrom = filteredData.length === 0 ? 0 : startIndex + 1;
   const showTo = Math.min(startIndex + pageSize, filteredData.length);
@@ -187,27 +188,39 @@ export function DataTable<T>({
               <tr>
                 <td
                   colSpan={columns.length}
-                  className="px-5 py-10 text-center text-sm text-slate-400"
+                  style={{ height: `${pageSize * 56}px` }}
+                  className="px-5 text-center align-middle text-sm text-slate-400"
                 >
                   {emptyMessage}
                 </td>
               </tr>
             ) : (
-              paginatedRows.map((row) => (
-                <tr
-                  key={rowKey(row)}
-                  className="hover:bg-slate-50/70 transition-colors"
-                >
-                  {columns.map((col) => (
-                    <td
-                      key={col.key}
-                      className={`px-5 py-3.5 align-middle ${alignClass(col.align)} ${col.className ?? ''}`}
-                    >
-                      {col.render(row)}
-                    </td>
-                  ))}
-                </tr>
-              ))
+              <>
+                {paginatedRows.map((row) => (
+                  <tr
+                    key={rowKey(row)}
+                    className="hover:bg-slate-50/70 transition-colors"
+                  >
+                    {columns.map((col) => (
+                      <td
+                        key={col.key}
+                        className={`px-5 py-3.5 align-middle ${alignClass(col.align)} ${col.className ?? ''}`}
+                      >
+                        {col.render(row)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+                {Array.from({ length: placeholderCount }, (_, index) => (
+                  <tr
+                    key={`empty-slot-${index}`}
+                    aria-hidden="true"
+                    className="h-14"
+                  >
+                    <td colSpan={columns.length} className="p-0" />
+                  </tr>
+                ))}
+              </>
             )}
           </tbody>
         </table>

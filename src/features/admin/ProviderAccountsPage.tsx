@@ -12,12 +12,10 @@ import {
   Archive,
   Building2,
   Check,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Eye,
   LoaderCircle,
-  Lock,
   MoreVertical,
   PlusCircle,
   Search,
@@ -26,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import StatusBadge from '../../components/ui/StatusBadge';
+import ConfirmModal from '../../components/ui/ConfirmModal';
 import FeedbackModal, {
   type FeedbackVariant,
 } from '../../components/ui/FeedbackModal';
@@ -41,7 +40,6 @@ import {
 import ProviderAddressFields from './components/ProviderAddressFields';
 import ProviderDocumentsStep from './components/ProviderDocumentsStep';
 import ProviderLogoUpload from './components/ProviderLogoUpload';
-import LockProviderModal from './components/LockProviderModal';
 import {
   EMPTY_PROVIDER_FORM,
   ORGANIZATION_TYPES,
@@ -242,8 +240,11 @@ const ProviderAccountsPage = () => {
     left: number;
     openUp: boolean;
   } | null>(null);
-  const [lockTarget, setLockTarget] = useState<ProviderSummaryItem | null>(null);
-  const [isLocking, setIsLocking] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<{
+    type: 'archive' | 'delete';
+    row: ProviderSummaryItem;
+  } | null>(null);
+  const [isConfirmingAction, setIsConfirmingAction] = useState(false);
   const [feedback, setFeedback] = useState<{
     variant: FeedbackVariant;
     title: string;
@@ -492,56 +493,37 @@ const ProviderAccountsPage = () => {
     setIsCreateOpen(true);
   };
 
-  const handleAccountAction = async (
-    action: () => Promise<unknown>,
-    successTitle: string,
-    successMessage: string
-  ) => {
+  const handleConfirmAction = async () => {
+    if (!confirmAction) return;
+
+    const { type, row } = confirmAction;
+    const orgName = toTitleCase(row.organizationName);
+    setIsConfirmingAction(true);
     try {
-      await action();
+      if (type === 'archive') {
+        await providerApi.archive(row.userId);
+      } else {
+        await providerApi.temporaryDelete(row.userId);
+      }
+      setConfirmAction(null);
       await fetchProviders();
       setFeedback({
         variant: 'success',
-        title: successTitle,
-        message: successMessage,
+        title: type === 'archive' ? 'Account Archived' : 'Account Deleted',
+        message:
+          type === 'archive'
+            ? `${orgName} has been archived.`
+            : `${orgName} has been moved to temporary delete.`,
       });
     } catch (error) {
+      setConfirmAction(null);
       setFeedback({
         variant: 'error',
-        title: 'Action Failed',
-        message: getErrorMessage(error),
-      });
-    }
-  };
-
-  const handleLockConfirm = async (payload: {
-    lockUntil?: string;
-    remarks?: string;
-  }) => {
-    if (!lockTarget) return;
-
-    setIsLocking(true);
-    try {
-      await providerApi.lock(lockTarget.userId, payload);
-      const orgName = toTitleCase(lockTarget.organizationName);
-      setLockTarget(null);
-      await fetchProviders();
-      setFeedback({
-        variant: 'success',
-        title: 'Account Locked',
-        message: payload.lockUntil
-          ? `${orgName} has been locked until ${new Date(payload.lockUntil).toLocaleString()}.`
-          : `${orgName} has been locked.`,
-      });
-    } catch (error) {
-      setLockTarget(null);
-      setFeedback({
-        variant: 'error',
-        title: 'Lock Failed',
+        title: type === 'archive' ? 'Archive Failed' : 'Delete Failed',
         message: getErrorMessage(error),
       });
     } finally {
-      setIsLocking(false);
+      setIsConfirmingAction(false);
     }
   };
 
@@ -875,106 +857,125 @@ const ProviderAccountsPage = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
-              {isLoadingTable ? (
+              {isLoadingTable || providers.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-10 text-center text-slate-500">
-                    <span className="inline-flex items-center gap-2">
-                      <LoaderCircle size={16} className="animate-spin text-primary" />
-                      Loading providers...
-                    </span>
-                  </td>
-                </tr>
-              ) : providers.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-5 py-10 text-center text-slate-500">
-                    No matching provider accounts found.
+                  <td
+                    colSpan={6}
+                    style={{ height: `${PAGE_SIZE * 64}px` }}
+                    className="px-5 text-center align-middle text-slate-500"
+                  >
+                    {isLoadingTable ? (
+                      <span className="inline-flex items-center gap-2">
+                        <LoaderCircle
+                          size={16}
+                          className="animate-spin text-primary"
+                        />
+                        Loading providers...
+                      </span>
+                    ) : (
+                      'No matching provider accounts found.'
+                    )}
                   </td>
                 </tr>
               ) : (
-                providers.map((row) => {
-                  const badge = statusBadgeProps(row.accountStatus);
-                  return (
-                    <tr
-                      key={row.userId}
-                      className="transition-colors hover:bg-slate-50/70"
-                    >
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-3">
-                          {row.logoUrl && !failedLogoIds[row.userId] ? (
-                            <img
-                              src={`${API_ORIGIN}${row.logoUrl}`}
-                              alt={row.organizationName}
-                              onError={() =>
-                                setFailedLogoIds((prev) => ({
-                                  ...prev,
-                                  [row.userId]: true,
-                                }))
-                              }
-                              className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 object-cover"
-                            />
-                          ) : (
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-blue-100 bg-blue-50 text-xs font-bold text-primary">
-                              {getInitials(row.organizationName)}
+                <>
+                  {providers.map((row) => {
+                    const badge = statusBadgeProps(row.accountStatus);
+                    return (
+                      <tr
+                        key={row.userId}
+                        className="transition-colors hover:bg-slate-50/70"
+                      >
+                        <td className="px-5 py-3.5">
+                          <div className="flex items-center gap-3">
+                            {row.logoUrl && !failedLogoIds[row.userId] ? (
+                              <img
+                                src={`${API_ORIGIN}${row.logoUrl}`}
+                                alt={row.organizationName}
+                                onError={() =>
+                                  setFailedLogoIds((prev) => ({
+                                    ...prev,
+                                    [row.userId]: true,
+                                  }))
+                                }
+                                className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-blue-100 bg-blue-50 text-xs font-bold text-primary">
+                                {getInitials(row.organizationName)}
+                              </div>
+                            )}
+                            <div className="min-w-0 max-w-[220px]">
+                              <p
+                                title={toTitleCase(row.organizationName)}
+                                className="truncate font-semibold text-slate-900"
+                              >
+                                {toTitleCase(row.organizationName)}
+                              </p>
+                              <p
+                                title={formatOrganizationType(row.organizationType)}
+                                className="truncate text-xs text-slate-500"
+                              >
+                                {formatOrganizationType(row.organizationType)}
+                              </p>
                             </div>
-                          )}
-                          <div className="min-w-0 max-w-[220px]">
+                          </div>
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <div className="max-w-[220px]">
                             <p
-                              title={toTitleCase(row.organizationName)}
-                              className="truncate font-semibold text-slate-900"
+                              title={toTitleCase(row.representativeName)}
+                              className="truncate font-semibold text-slate-800"
                             >
-                              {toTitleCase(row.organizationName)}
+                              {toTitleCase(row.representativeName)}
                             </p>
                             <p
-                              title={formatOrganizationType(row.organizationType)}
+                              title={row.email}
                               className="truncate text-xs text-slate-500"
                             >
-                              {formatOrganizationType(row.organizationType)}
+                              {row.email}
                             </p>
                           </div>
-                        </div>
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <div className="max-w-[220px]">
-                          <p
-                            title={toTitleCase(row.representativeName)}
-                            className="truncate font-semibold text-slate-800"
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <span className="font-bold text-primary">
+                            {row.programsCount}
+                          </span>
+                        </td>
+                        <td className="px-5 py-3.5 text-slate-600">
+                          {formatDate(row.createdAt)}
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <StatusBadge label={badge.label} tone={badge.tone} />
+                        </td>
+                        <td className="px-5 py-3.5 text-right">
+                          <button
+                            type="button"
+                            data-provider-menu-trigger="true"
+                            aria-label={`Actions for ${row.organizationName}`}
+                            aria-expanded={openMenu?.row.userId === row.userId}
+                            onClick={(event) => toggleActionMenu(event, row)}
+                            className="inline-flex cursor-pointer rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
                           >
-                            {toTitleCase(row.representativeName)}
-                          </p>
-                          <p
-                            title={row.email}
-                            className="truncate text-xs text-slate-500"
-                          >
-                            {row.email}
-                          </p>
-                        </div>
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <span className="font-bold text-primary">
-                          {row.programsCount}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3.5 text-slate-600">
-                        {formatDate(row.createdAt)}
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <StatusBadge label={badge.label} tone={badge.tone} />
-                      </td>
-                      <td className="px-5 py-3.5 text-right">
-                        <button
-                          type="button"
-                          data-provider-menu-trigger="true"
-                          aria-label={`Actions for ${row.organizationName}`}
-                          aria-expanded={openMenu?.row.userId === row.userId}
-                          onClick={(event) => toggleActionMenu(event, row)}
-                          className="inline-flex cursor-pointer rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                        >
-                          <MoreVertical size={17} />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
+                            <MoreVertical size={17} />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {Array.from(
+                    { length: Math.max(0, PAGE_SIZE - providers.length) },
+                    (_, index) => (
+                      <tr
+                        key={`empty-provider-row-${index}`}
+                        aria-hidden="true"
+                        className="h-16"
+                      >
+                        <td colSpan={6} className="p-0" />
+                      </tr>
+                    )
+                  )}
+                </>
               )}
             </tbody>
           </table>
@@ -1514,54 +1515,17 @@ const ProviderAccountsPage = () => {
               <Eye size={15} className="text-slate-500" />
               View Details
             </button>
-            {openMenu.row.accountStatus === 'ACTIVE' ? (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  const target = openMenu.row;
-                  setOpenMenu(null);
-                  setLockTarget(target);
-                }}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50"
-              >
-                <Lock size={15} className="text-amber-500" />
-                Lock Account
-              </button>
-            ) : (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  const target = openMenu.row;
-                  setOpenMenu(null);
-                  void handleAccountAction(
-                    () => providerApi.restore(target.userId),
-                    'Account Restored',
-                    `${toTitleCase(target.organizationName)} is now active.`
-                  );
-                }}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50"
-              >
-                <CheckCircle2 size={15} className="text-emerald-600" />
-                Restore Account
-              </button>
-            )}
             <button
               type="button"
               role="menuitem"
               onClick={() => {
                 const target = openMenu.row;
                 setOpenMenu(null);
-                void handleAccountAction(
-                  () => providerApi.archive(target.userId),
-                  'Account Archived',
-                  `${toTitleCase(target.organizationName)} has been archived.`
-                );
+                setConfirmAction({ type: 'archive', row: target });
               }}
               className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50"
             >
-              <Archive size={15} className="text-slate-500" />
+              <Archive size={15} className="text-amber-600" />
               Archive Account
             </button>
             <div className="my-1 border-t border-slate-100" />
@@ -1571,11 +1535,7 @@ const ProviderAccountsPage = () => {
               onClick={() => {
                 const target = openMenu.row;
                 setOpenMenu(null);
-                void handleAccountAction(
-                  () => providerApi.temporaryDelete(target.userId),
-                  'Account Deleted',
-                  `${toTitleCase(target.organizationName)} has been moved to temporary delete.`
-                );
+                setConfirmAction({ type: 'delete', row: target });
               }}
               className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-slate-700 transition-colors hover:bg-red-50 hover:text-red-600"
             >
@@ -1586,14 +1546,29 @@ const ProviderAccountsPage = () => {
           document.body
         )}
 
-      <LockProviderModal
-        open={Boolean(lockTarget)}
-        organizationName={
-          lockTarget ? toTitleCase(lockTarget.organizationName) : ''
+      <ConfirmModal
+        open={Boolean(confirmAction)}
+        variant={confirmAction?.type === 'delete' ? 'danger' : 'warning'}
+        title={
+          confirmAction?.type === 'delete'
+            ? 'Delete Provider Account?'
+            : 'Archive Provider Account?'
         }
-        isSubmitting={isLocking}
-        onClose={() => setLockTarget(null)}
-        onConfirm={handleLockConfirm}
+        message={
+          confirmAction
+            ? confirmAction.type === 'delete'
+              ? `Are you sure you want to delete ${toTitleCase(confirmAction.row.organizationName)}? It will be moved to temporary delete.`
+              : `Are you sure you want to archive ${toTitleCase(confirmAction.row.organizationName)}? You can restore it later.`
+            : ''
+        }
+        confirmLabel={
+          confirmAction?.type === 'delete' ? 'Delete' : 'Archive'
+        }
+        isConfirming={isConfirmingAction}
+        onConfirm={() => void handleConfirmAction()}
+        onClose={() => {
+          if (!isConfirmingAction) setConfirmAction(null);
+        }}
       />
 
       <FeedbackModal

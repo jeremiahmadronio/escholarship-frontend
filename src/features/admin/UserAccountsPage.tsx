@@ -207,7 +207,7 @@ const UserAccountsPage = () => {
         filterVariant="select"
         filterLabel="Sign-in:"
         showFilterCount={false}
-        pageSize={5}
+        pageSize={6}
       />
     </div>
   );

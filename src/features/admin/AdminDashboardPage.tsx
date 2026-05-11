@@ -164,7 +164,7 @@ const AdminDashboardPage = () => {
           row.email.toLowerCase().includes(q)
         }
         filters={PROVIDER_FILTERS}
-        pageSize={5}
+        pageSize={6}
       />
     </div>
   );

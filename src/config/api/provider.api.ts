@@ -84,14 +84,14 @@ export const providerApi = {
       payload ?? {}
     ),
 
-  archive: (providerId: number, remarks?: string) =>
-    apiClient.patch(`${PROVIDERS_ENDPOINT}/${providerId}/archive`, { remarks }),
+  archive: (providerId: number) =>
+    apiClient.patch(`${PROVIDERS_ENDPOINT}/${providerId}/archive`),
 
-  temporaryDelete: (providerId: number, remarks?: string) =>
-    apiClient.delete(`${PROVIDERS_ENDPOINT}/${providerId}/temporary`, { remarks }),
+  temporaryDelete: (providerId: number) =>
+    apiClient.delete(`${PROVIDERS_ENDPOINT}/${providerId}/temporary`),
 
-  permanentDelete: (providerId: number, remarks?: string) =>
-    apiClient.delete(`${PROVIDERS_ENDPOINT}/${providerId}/permanent`, { remarks }),
+  permanentDelete: (providerId: number) =>
+    apiClient.delete(`${PROVIDERS_ENDPOINT}/${providerId}/permanent`),
 
   restore: (providerId: number, remarks?: string) =>
     apiClient.patch<ProviderDetail>(

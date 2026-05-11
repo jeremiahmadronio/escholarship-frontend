@@ -259,7 +259,7 @@ const ProviderDashboardPage = () => {
           row.sector.toLowerCase().includes(q)
         }
         filters={PROGRAM_FILTERS}
-        pageSize={5}
+        pageSize={6}
       />
     </div>
   );

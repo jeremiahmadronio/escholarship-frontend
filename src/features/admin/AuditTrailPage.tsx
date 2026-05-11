@@ -219,7 +219,7 @@ const AuditTrailPage = () => {
           )
         }
         filters={AUDIT_FILTERS}
-        pageSize={5}
+        pageSize={6}
       />
     </div>
   );
