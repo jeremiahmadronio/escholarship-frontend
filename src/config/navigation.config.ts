@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
+  Archive,
   Bookmark,
   BookOpen,
   Building2,
@@ -171,6 +172,11 @@ export const ROLE_PORTAL_CONFIG: Record<Role, RolePortalConfig> = {
             label: 'Student Accounts',
             path: '/admin/users',
             icon: Users,
+          },
+          {
+            label: 'Archive',
+            path: '/admin/archive',
+            icon: Archive,
           },
           {
             label: 'Audit Trail',
