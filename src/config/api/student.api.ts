@@ -15,6 +15,31 @@ export interface StudentSummaryItem {
   accountStatus: string;
 }
 
+export interface StudentDetail {
+  userId: number;
+  email: string;
+  firstName: string;
+  middleName: string | null;
+  lastName: string;
+  fullName: string;
+  birthdate: string | null;
+  contactNo: string | null;
+  street: string | null;
+  barangay: string | null;
+  city: string | null;
+  province: string | null;
+  zipCode: string | null;
+  school: string | null;
+  course: string | null;
+  yearLevel: string | null;
+  gpa: number | null;
+  photoUrl: string | null;
+  loginMethod: 'MANUAL' | 'GOOGLE';
+  accountStatus: string;
+  createdAt: string;
+  lastLoginAt: string | null;
+}
+
 const ADMIN_STUDENTS_ENDPOINT = '/admin/students';
 
 export const studentApi = {
@@ -37,4 +62,22 @@ export const studentApi = {
       `${ADMIN_STUDENTS_ENDPOINT}/table?${query.toString()}`
     );
   },
+
+  getById: (studentId: number) =>
+    apiClient.get<StudentDetail>(`${ADMIN_STUDENTS_ENDPOINT}/${studentId}`),
+
+  lock: (studentId: number, payload?: { lockUntil?: string; remarks?: string }) =>
+    apiClient.patch(`${ADMIN_STUDENTS_ENDPOINT}/${studentId}/lock`, payload ?? {}),
+
+  archive: (studentId: number) =>
+    apiClient.patch(`${ADMIN_STUDENTS_ENDPOINT}/${studentId}/archive`),
+
+  temporaryDelete: (studentId: number) =>
+    apiClient.delete(`${ADMIN_STUDENTS_ENDPOINT}/${studentId}/temporary`),
+
+  permanentDelete: (studentId: number) =>
+    apiClient.delete(`${ADMIN_STUDENTS_ENDPOINT}/${studentId}/permanent`),
+
+  restore: (studentId: number) =>
+    apiClient.patch(`${ADMIN_STUDENTS_ENDPOINT}/${studentId}/restore`),
 };

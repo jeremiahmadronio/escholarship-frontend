@@ -7,14 +7,21 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  Archive,
   ChevronLeft,
   ChevronRight,
   Eye,
   LoaderCircle,
   MoreVertical,
   Search,
+  Trash2,
   X,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import ConfirmModal from '../../components/ui/ConfirmModal';
+import FeedbackModal, {
+  type FeedbackVariant,
+} from '../../components/ui/FeedbackModal';
 import StatusBadge from '../../components/ui/StatusBadge';
 import { studentApi, type StudentSummaryItem } from '../../config/api/student.api';
 
@@ -84,6 +91,7 @@ const statusBadgeProps = (
 };
 
 const UserAccountsPage = () => {
+  const navigate = useNavigate();
   const [students, setStudents] = useState<StudentSummaryItem[]>([]);
   const [totalElements, setTotalElements] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -99,6 +107,16 @@ const UserAccountsPage = () => {
     top: number;
     left: number;
     openUp: boolean;
+  } | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{
+    type: 'archive' | 'delete';
+    row: StudentSummaryItem;
+  } | null>(null);
+  const [isConfirmingAction, setIsConfirmingAction] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    variant: FeedbackVariant;
+    title: string;
+    message: string;
   } | null>(null);
   const actionMenuRef = useRef<HTMLDivElement>(null);
 
@@ -175,8 +193,8 @@ const UserAccountsPage = () => {
     }
 
     const rect = event.currentTarget.getBoundingClientRect();
-    const menuWidth = 176;
-    const menuHeight = 60;
+    const menuWidth = 192;
+    const menuHeight = 148;
     const openUp =
       window.innerHeight - rect.bottom < menuHeight && rect.top > menuHeight;
     const left = Math.max(
@@ -185,6 +203,43 @@ const UserAccountsPage = () => {
     );
     const top = openUp ? rect.top - 6 : rect.bottom + 6;
     setOpenMenu({ row, top, left, openUp });
+  };
+
+  const handleConfirmAction = async () => {
+    if (!confirmAction) return;
+
+    const { type, row } = confirmAction;
+    const studentName = toTitleCase(row.fullName);
+    setIsConfirmingAction(true);
+    try {
+      if (type === 'archive') {
+        await studentApi.archive(row.userId);
+      } else {
+        await studentApi.temporaryDelete(row.userId);
+      }
+      setConfirmAction(null);
+      await fetchStudents();
+      setFeedback({
+        variant: 'success',
+        title: type === 'archive' ? 'Account Archived' : 'Account Deleted',
+        message:
+          type === 'archive'
+            ? `${studentName} has been archived.`
+            : `${studentName} has been moved to temporary delete.`,
+      });
+    } catch (error) {
+      setConfirmAction(null);
+      setFeedback({
+        variant: 'error',
+        title: type === 'archive' ? 'Archive Failed' : 'Delete Failed',
+        message:
+          error instanceof Error
+            ? error.message
+            : 'Unable to update student account.',
+      });
+    } finally {
+      setIsConfirmingAction(false);
+    }
   };
 
   const showFrom = totalElements === 0 ? 0 : currentPage * PAGE_SIZE + 1;
@@ -413,22 +468,84 @@ const UserAccountsPage = () => {
               left: openMenu.left,
               transform: openMenu.openUp ? 'translateY(-100%)' : undefined,
             }}
-            className="z-[70] w-44 rounded-xl border border-slate-200/90 bg-white p-1.5 shadow-lg"
+            className="z-[70] w-48 rounded-xl border border-slate-200/90 bg-white p-1.5 shadow-lg"
           >
             <button
               type="button"
               role="menuitem"
               onClick={() => {
+                const id = openMenu.row.userId;
                 setOpenMenu(null);
+                navigate(`/admin/users/${id}`);
               }}
               className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50"
             >
               <Eye size={15} className="text-slate-500" />
               View Details
             </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                const target = openMenu.row;
+                setOpenMenu(null);
+                setConfirmAction({ type: 'archive', row: target });
+              }}
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50"
+            >
+              <Archive size={15} className="text-amber-600" />
+              Archive Account
+            </button>
+            <div className="my-1 border-t border-slate-100" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                const target = openMenu.row;
+                setOpenMenu(null);
+                setConfirmAction({ type: 'delete', row: target });
+              }}
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-slate-700 transition-colors hover:bg-red-50 hover:text-red-600"
+            >
+              <Trash2 size={15} className="text-red-500" />
+              Delete Account
+            </button>
           </div>,
           document.body
         )}
+
+      <ConfirmModal
+        open={Boolean(confirmAction)}
+        variant={confirmAction?.type === 'delete' ? 'danger' : 'warning'}
+        title={
+          confirmAction?.type === 'delete'
+            ? 'Delete Student Account?'
+            : 'Archive Student Account?'
+        }
+        message={
+          confirmAction
+            ? confirmAction.type === 'delete'
+              ? `Are you sure you want to delete ${toTitleCase(confirmAction.row.fullName)}? It will be moved to temporary delete.`
+              : `Are you sure you want to archive ${toTitleCase(confirmAction.row.fullName)}? You can restore it later.`
+            : ''
+        }
+        confirmLabel={
+          confirmAction?.type === 'delete' ? 'Delete' : 'Archive'
+        }
+        isConfirming={isConfirmingAction}
+        onConfirm={() => void handleConfirmAction()}
+        onClose={() => {
+          if (!isConfirmingAction) setConfirmAction(null);
+        }}
+      />
+
+      <FeedbackModal
+        open={Boolean(feedback)}
+        variant={feedback?.variant ?? 'success'}
+        title={feedback?.title ?? ''}
+        message={feedback?.message ?? ''}
+        onClose={() => setFeedback(null)}
+      />
     </div>
   );
 };

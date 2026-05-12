@@ -10,6 +10,7 @@ import ProviderDashboardPage from '../features/provider/ProviderDashboardPage';
 import AdminDashboardPage from '../features/admin/AdminDashboardPage';
 import ProviderAccountsPage from '../features/admin/ProviderAccountsPage';
 import ProviderDetailsPage from '../features/admin/ProviderDetailsPage';
+import StudentDetailsPage from '../features/admin/StudentDetailsPage';
 import UserAccountsPage from '../features/admin/UserAccountsPage';
 import AuditTrailPage from '../features/admin/AuditTrailPage';
 import PagePlaceholder from '../components/ui/PagePlaceholder';
@@ -135,6 +136,7 @@ const AppRoutes = () => {
         <Route path="providers" element={<ProviderAccountsPage />} />
         <Route path="providers/:providerId" element={<ProviderDetailsPage />} />
         <Route path="users" element={<UserAccountsPage />} />
+        <Route path="users/:studentId" element={<StudentDetailsPage />} />
         <Route path="audit" element={<AuditTrailPage />} />
         <Route
           path="settings"
