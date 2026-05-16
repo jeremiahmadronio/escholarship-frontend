@@ -91,7 +91,7 @@ const ConfirmModal = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 6, scale: 0.98 }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
-            className="relative mt-5 w-full max-w-sm rounded-xl border border-slate-200 bg-white px-6 pb-6 pt-10 text-center shadow-xl shadow-slate-900/10"
+            className="relative mt-5 w-full max-w-[400px] rounded-xl border border-slate-200 bg-white px-6 pb-6 pt-10 text-center shadow-xl shadow-slate-900/10"
           >
             <div
               className={`absolute left-1/2 top-0 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-4 border-white text-white shadow-md ${BADGE_STYLES[variant]}`}
@@ -119,7 +119,7 @@ const ConfirmModal = ({
                 type="button"
                 disabled={isConfirming}
                 onClick={onClose}
-                className="flex-1 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50"
+                className="flex-1 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50"
               >
                 {cancelLabel}
               </button>
@@ -127,7 +127,7 @@ const ConfirmModal = ({
                 type="button"
                 disabled={isConfirming}
                 onClick={onConfirm}
-                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${BUTTON_STYLES[variant]}`}
+                className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${BUTTON_STYLES[variant]}`}
               >
                 {isConfirming && (
                   <LoaderCircle size={15} className="animate-spin" />
