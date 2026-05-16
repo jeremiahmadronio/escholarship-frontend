@@ -16,6 +16,7 @@ export interface ArchiveAccountSummaryItem {
   avatarUrl: string | null;
   state: 'ARCHIVED' | 'RECENTLY_DELETED';
   changedAt: string;
+  remainingDays: number | null;
 }
 
 const ADMIN_ARCHIVE_ENDPOINT = '/admin/archive';

@@ -287,6 +287,8 @@ const ArchiveManagementPage = () => {
 
   const showFrom = totalElements === 0 ? 0 : currentPage * PAGE_SIZE + 1;
   const showTo = Math.min((currentPage + 1) * PAGE_SIZE, totalElements);
+  const showRemainingDays = archiveTab === 'RECENTLY_DELETED';
+  const tableColumnCount = showRemainingDays ? 6 : 5;
   const placeholderCount = Math.max(0, PAGE_SIZE - accounts.length);
 
   return (
@@ -399,6 +401,9 @@ const ArchiveManagementPage = () => {
                 <th className="px-5 py-3">Account Type</th>
                 <th className="px-5 py-3">Status</th>
                 <th className="px-5 py-3">Date</th>
+                {showRemainingDays && (
+                  <th className="px-5 py-3">Remaining Days</th>
+                )}
                 <th className="px-5 py-3 text-right">Actions</th>
               </tr>
             </thead>
@@ -406,7 +411,7 @@ const ArchiveManagementPage = () => {
               {isLoading ? (
                 <tr>
                   <td
-                    colSpan={5}
+                    colSpan={tableColumnCount}
                     style={{ height: `${PAGE_SIZE * 56}px` }}
                     className="px-5 text-center align-middle text-slate-500"
                   >
@@ -419,7 +424,7 @@ const ArchiveManagementPage = () => {
               ) : accounts.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={5}
+                    colSpan={tableColumnCount}
                     style={{ height: `${PAGE_SIZE * 56}px` }}
                     className="px-5 text-center align-middle text-slate-400"
                   >
@@ -496,6 +501,25 @@ const ArchiveManagementPage = () => {
                         <td className="px-5 py-3.5 align-middle whitespace-nowrap text-slate-600">
                           {formatDate(row.changedAt)}
                         </td>
+                        {showRemainingDays && (
+                          <td className="px-5 py-3.5 align-middle whitespace-nowrap">
+                            {row.remainingDays !== null ? (
+                              <span
+                                className={`font-medium ${
+                                  row.remainingDays <= 7
+                                    ? 'text-red-600'
+                                    : 'text-slate-600'
+                                }`}
+                              >
+                                {row.remainingDays === 1
+                                  ? '1 day'
+                                  : `${row.remainingDays} days`}
+                              </span>
+                            ) : (
+                              <span className="text-slate-400">—</span>
+                            )}
+                          </td>
+                        )}
                         <td className="px-5 py-3.5 align-middle text-right">
                           <button
                             type="button"
@@ -517,7 +541,7 @@ const ArchiveManagementPage = () => {
                       aria-hidden="true"
                       className="h-14"
                     >
-                      <td colSpan={5} className="p-0" />
+                      <td colSpan={tableColumnCount} className="p-0" />
                     </tr>
                   ))}
                 </>
