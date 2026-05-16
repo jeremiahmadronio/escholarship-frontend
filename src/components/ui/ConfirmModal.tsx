@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { AlertTriangle, Archive, LoaderCircle, Trash2 } from 'lucide-react';
+import { AlertTriangle, Archive, LoaderCircle, RotateCcw, Trash2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 
-export type ConfirmVariant = 'primary' | 'warning' | 'danger';
+export type ConfirmVariant = 'primary' | 'success' | 'warning' | 'danger';
 
 interface ConfirmModalProps {
   open: boolean;
@@ -18,12 +18,14 @@ interface ConfirmModalProps {
 
 const BADGE_STYLES: Record<ConfirmVariant, string> = {
   primary: 'bg-primary shadow-primary/25',
+  success: 'bg-emerald-500 shadow-emerald-600/25',
   warning: 'bg-amber-500 shadow-amber-600/25',
   danger: 'bg-rose-500 shadow-rose-600/25',
 };
 
 const BUTTON_STYLES: Record<ConfirmVariant, string> = {
   primary: 'bg-primary hover:bg-primary-hover focus:ring-primary/40 shadow-primary/20',
+  success: 'bg-emerald-600 hover:bg-emerald-700 focus:ring-emerald-500/40 shadow-emerald-600/20',
   warning: 'bg-amber-600 hover:bg-amber-700 focus:ring-amber-500/40 shadow-amber-600/20',
   danger: 'bg-rose-600 hover:bg-rose-700 focus:ring-rose-500/40 shadow-rose-600/20',
 };
@@ -59,7 +61,9 @@ const ConfirmModal = ({
       ? Trash2
       : variant === 'warning'
         ? Archive
-        : AlertTriangle;
+        : variant === 'success'
+          ? RotateCcw
+          : AlertTriangle;
 
   return (
     <AnimatePresence>

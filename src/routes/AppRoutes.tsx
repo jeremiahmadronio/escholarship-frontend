@@ -13,7 +13,8 @@ import ProviderDetailsPage from '../features/admin/ProviderDetailsPage';
 import StudentDetailsPage from '../features/admin/StudentDetailsPage';
 import UserAccountsPage from '../features/admin/UserAccountsPage';
 import AuditTrailPage from '../features/admin/AuditTrailPage';
-import ArchiveManagementPage from '../features/admin/ArchiveManagementPage';
+import { ArchiveManagementPage } from '../features/admin/ArchiveManagementPage';
+import AdminSettingsPage from '../features/admin/AdminSettingsPage';
 import PagePlaceholder from '../components/ui/PagePlaceholder';
 
 const AppRoutes = () => {
@@ -142,12 +143,7 @@ const AppRoutes = () => {
         <Route path="audit" element={<AuditTrailPage />} />
         <Route
           path="settings"
-          element={
-            <PagePlaceholder
-              title="Account Settings"
-              description="Manage administrator credentials and security preferences."
-            />
-          }
+          element={<AdminSettingsPage />}
         />
       </Route>
 

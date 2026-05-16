@@ -330,7 +330,11 @@ const UserAccountsPage = () => {
             <tbody className="divide-y divide-slate-100 text-sm">
               {isLoading ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-10 text-center text-slate-500">
+                  <td
+                    colSpan={6}
+                    style={{ height: `${PAGE_SIZE * 56}px` }}
+                    className="px-5 text-center align-middle text-slate-500"
+                  >
                     <span className="inline-flex items-center gap-2">
                       <LoaderCircle size={16} className="animate-spin text-primary" />
                       Loading student accounts...
@@ -339,85 +343,103 @@ const UserAccountsPage = () => {
                 </tr>
               ) : students.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-10 text-center text-slate-500">
+                  <td
+                    colSpan={6}
+                    style={{ height: `${PAGE_SIZE * 56}px` }}
+                    className="px-5 text-center align-middle text-slate-400"
+                  >
                     No matching student accounts found.
                   </td>
                 </tr>
               ) : (
-                students.map((row) => {
-                  const badge = statusBadgeProps(row.accountStatus);
-                  const displayName = toTitleCase(row.fullName);
-                  return (
-                    <tr
-                      key={row.userId}
-                      className="transition-colors hover:bg-slate-50/70"
-                    >
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-3">
-                          {row.photoUrl && !failedPhotoIds[row.userId] ? (
-                            <img
-                              src={row.photoUrl}
-                              alt={displayName}
-                              onError={() =>
-                                setFailedPhotoIds((prev) => ({
-                                  ...prev,
-                                  [row.userId]: true,
-                                }))
-                              }
-                              className="h-10 w-10 shrink-0 rounded-full border border-slate-200 object-cover"
-                            />
-                          ) : (
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-xs font-bold text-slate-700">
-                              {getInitials(displayName)}
+                <>
+                  {students.map((row) => {
+                    const badge = statusBadgeProps(row.accountStatus);
+                    const displayName = toTitleCase(row.fullName);
+                    return (
+                      <tr
+                        key={row.userId}
+                        className="transition-colors hover:bg-slate-50/70"
+                      >
+                        <td className="px-5 py-3.5 align-middle">
+                          <div className="flex items-center gap-3">
+                            {row.photoUrl && !failedPhotoIds[row.userId] ? (
+                              <img
+                                src={row.photoUrl}
+                                alt={displayName}
+                                onError={() =>
+                                  setFailedPhotoIds((prev) => ({
+                                    ...prev,
+                                    [row.userId]: true,
+                                  }))
+                                }
+                                className="h-10 w-10 shrink-0 rounded-full border border-slate-200 object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-xs font-bold text-slate-700">
+                                {getInitials(displayName)}
+                              </div>
+                            )}
+                            <div className="min-w-0 max-w-[220px]">
+                              <p
+                                title={displayName}
+                                className="truncate font-semibold text-slate-900"
+                              >
+                                {displayName}
+                              </p>
+                              <p
+                                title={row.email}
+                                className="truncate text-xs text-slate-500"
+                              >
+                                {row.email}
+                              </p>
                             </div>
-                          )}
-                          <div className="min-w-0 max-w-[220px]">
-                            <p
-                              title={displayName}
-                              className="truncate font-semibold text-slate-900"
-                            >
-                              {displayName}
-                            </p>
-                            <p
-                              title={row.email}
-                              className="truncate text-xs text-slate-500"
-                            >
-                              {row.email}
-                            </p>
                           </div>
-                        </div>
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <span className="whitespace-nowrap text-sm font-medium text-slate-700">
-                          {row.loginMethod === 'GOOGLE'
-                            ? 'Continue with Google'
-                            : 'Manual Login'}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3.5 whitespace-nowrap text-slate-600">
-                        {formatDate(row.createdAt)}
-                      </td>
-                      <td className="px-5 py-3.5 whitespace-nowrap text-slate-600">
-                        {formatLastActive(row.lastLoginAt)}
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <StatusBadge label={badge.label} tone={badge.tone} />
-                      </td>
-                      <td className="px-5 py-3.5 text-right">
-                        <button
-                          type="button"
-                          data-student-menu-trigger="true"
-                          aria-label={`Actions for ${displayName}`}
-                          aria-expanded={openMenu?.row.userId === row.userId}
-                          onClick={(event) => toggleActionMenu(event, row)}
-                          className="inline-flex cursor-pointer rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                        >
-                          <MoreVertical size={17} />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
+                        </td>
+                        <td className="px-5 py-3.5 align-middle">
+                          <span className="whitespace-nowrap text-sm font-medium text-slate-700">
+                            {row.loginMethod === 'GOOGLE'
+                              ? 'Continue with Google'
+                              : 'Manual Login'}
+                          </span>
+                        </td>
+                        <td className="px-5 py-3.5 align-middle whitespace-nowrap text-slate-600">
+                          {formatDate(row.createdAt)}
+                        </td>
+                        <td className="px-5 py-3.5 align-middle whitespace-nowrap text-slate-600">
+                          {formatLastActive(row.lastLoginAt)}
+                        </td>
+                        <td className="px-5 py-3.5 align-middle">
+                          <StatusBadge label={badge.label} tone={badge.tone} />
+                        </td>
+                        <td className="px-5 py-3.5 align-middle text-right">
+                          <button
+                            type="button"
+                            data-student-menu-trigger="true"
+                            aria-label={`Actions for ${displayName}`}
+                            aria-expanded={openMenu?.row.userId === row.userId}
+                            onClick={(event) => toggleActionMenu(event, row)}
+                            className="inline-flex cursor-pointer rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                          >
+                            <MoreVertical size={17} />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {Array.from(
+                    { length: Math.max(0, PAGE_SIZE - students.length) },
+                    (_, index) => (
+                      <tr
+                        key={`empty-slot-${index}`}
+                        aria-hidden="true"
+                        className="h-14"
+                      >
+                        <td colSpan={6} className="p-0" />
+                      </tr>
+                    )
+                  )}
+                </>
               )}
             </tbody>
           </table>
