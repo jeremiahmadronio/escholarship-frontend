@@ -40,7 +40,23 @@ export interface StudentDetail {
   lastLoginAt: string | null;
 }
 
+export interface StudentProfileSetupPayload {
+  birthdate: string;
+  contactNo: string;
+  school: string;
+  course: string;
+  yearLevel: string;
+  city?: string;
+  province?: string;
+  gpa?: number;
+  street?: string;
+  barangay?: string;
+  zipCode?: string;
+  middleName?: string;
+}
+
 const ADMIN_STUDENTS_ENDPOINT = '/admin/students';
+const STUDENT_PROFILE_ENDPOINT = '/student/profile';
 
 export const studentApi = {
   getTable: (params: {
@@ -80,4 +96,10 @@ export const studentApi = {
 
   restore: (studentId: number) =>
     apiClient.patch(`${ADMIN_STUDENTS_ENDPOINT}/${studentId}/restore`),
+
+  completeSetup: (payload: StudentProfileSetupPayload) =>
+    apiClient.put<{ profileCompleted: boolean }>(
+      `${STUDENT_PROFILE_ENDPOINT}/setup`,
+      payload
+    ),
 };

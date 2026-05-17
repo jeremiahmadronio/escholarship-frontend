@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   Archive,
+  BarChart3,
   Bookmark,
   BookOpen,
   Building2,
@@ -177,6 +178,11 @@ export const ROLE_PORTAL_CONFIG: Record<Role, RolePortalConfig> = {
             label: 'Archive',
             path: '/admin/archive',
             icon: Archive,
+          },
+          {
+            label: 'Reports',
+            path: '/admin/reports',
+            icon: BarChart3,
           },
           {
             label: 'Audit Trail',

@@ -332,19 +332,17 @@ const ArchiveManagementPage = () => {
                 setArchiveTab(tab.key);
                 setCurrentPage(0);
               }}
-              className={`-mb-px inline-flex items-center gap-2 border-b-2 px-1 py-2.5 text-sm font-semibold transition-colors ${
-                isActive
+              className={`-mb-px inline-flex items-center gap-2 border-b-2 px-1 py-2.5 text-sm font-semibold transition-colors ${isActive
                   ? 'border-primary text-primary'
                   : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
+                }`}
             >
               <span>{tab.label}</span>
               <span
-                className={`rounded-full px-2 py-0.5 text-xs ${
-                  isActive
+                className={`rounded-full px-2 py-0.5 text-xs ${isActive
                     ? 'bg-blue-50 text-primary'
                     : 'bg-slate-100 text-slate-500'
-                }`}
+                  }`}
               >
                 {tab.count}
               </span>
@@ -462,11 +460,10 @@ const ArchiveManagementPage = () => {
                               />
                             ) : (
                               <div
-                                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-xs font-bold ${
-                                  isProvider
+                                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-xs font-bold ${isProvider
                                     ? 'border-blue-100 bg-blue-50 text-primary'
                                     : 'border-slate-200 bg-slate-100 text-slate-700'
-                                }`}
+                                  }`}
                               >
                                 {getInitials(displayName)}
                               </div>
@@ -505,11 +502,10 @@ const ArchiveManagementPage = () => {
                           <td className="px-5 py-3.5 align-middle whitespace-nowrap">
                             {row.remainingDays !== null ? (
                               <span
-                                className={`font-medium ${
-                                  row.remainingDays <= 7
+                                className={`font-medium ${row.remainingDays <= 7
                                     ? 'text-red-600'
                                     : 'text-slate-600'
-                                }`}
+                                  }`}
                               >
                                 {row.remainingDays === 1
                                   ? '1 day'
@@ -662,11 +658,11 @@ const ArchiveManagementPage = () => {
               ? 'Delete'
               : 'Restore'
         }
-        isConfirming={isConfirmingAction}
-        onConfirm={() => void handleConfirmAction()}
-        onClose={() => {
-          if (!isConfirmingAction) setConfirmAction(null);
-        }}
+      isConfirming={isConfirmingAction}
+      onConfirm={() => void handleConfirmAction()}
+      onClose={() => {
+        if (!isConfirmingAction) setConfirmAction(null);
+      }}
       />
 
       <FeedbackModal
