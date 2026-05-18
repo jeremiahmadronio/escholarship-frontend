@@ -7,8 +7,14 @@ import {
   Building2,
   CalendarDays,
   ChevronRight,
+  Cpu,
+  Database,
+  HardDrive,
   History,
   LoaderCircle,
+  Mail,
+  RefreshCw,
+  Timer,
   UserPlus,
   Users,
   X,
@@ -21,6 +27,7 @@ import bannerSvg from '../../assets/escholar-banner-.svg';
 import {
   adminDashboardApi,
   type AdminDashboardOverview,
+  type AdminSystemHealth,
 } from '../../config/api/dashboard.api';
 import {
   adminSettingsApi,
@@ -67,6 +74,22 @@ const formatActionLabel = (action: string) =>
     .map((word) => word[0] + word.slice(1).toLowerCase())
     .join(' ');
 
+const formatStorageSize = (mb: number) => {
+  if (mb >= 1024) {
+    return `${(mb / 1024).toFixed(1)} GB`;
+  }
+  return `${mb} MB`;
+};
+
+const formatUptime = (totalSeconds: number) => {
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  if (days > 0) return `${days}d ${hours}h`;
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  return `${Math.max(1, minutes)}m`;
+};
+
 const getStatusTone = (status: string): 'success' | 'danger' | 'warning' => {
   if (status === 'ACTIVE') return 'success';
   if (status === 'LOCKED') return 'danger';
@@ -76,8 +99,10 @@ const getStatusTone = (status: string): 'success' | 'danger' | 'warning' => {
 const AdminDashboardPage = () => {
   const navigate = useNavigate();
   const [overview, setOverview] = useState<AdminDashboardOverview | null>(null);
+  const [systemHealth, setSystemHealth] = useState<AdminSystemHealth | null>(null);
   const [adminProfile, setAdminProfile] = useState<AdminProfileData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshingHealth, setIsRefreshingHealth] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [failedAvatarIds, setFailedAvatarIds] = useState<Record<number, boolean>>({});
 
@@ -85,12 +110,16 @@ const AdminDashboardPage = () => {
     setIsLoading(true);
     setErrorMessage('');
     try {
-      const [dashboardRes, profileRes] = await Promise.all([
+      const [dashboardRes, healthRes, profileRes] = await Promise.all([
         adminDashboardApi.getOverview(),
+        adminDashboardApi.getHealth().catch(() => null),
         adminSettingsApi.getProfile().catch(() => null),
       ]);
       if (dashboardRes.data) {
         setOverview(dashboardRes.data);
+      }
+      if (healthRes?.data) {
+        setSystemHealth(healthRes.data);
       }
       if (profileRes?.data) {
         setAdminProfile(profileRes.data);
@@ -105,6 +134,21 @@ const AdminDashboardPage = () => {
       setIsLoading(false);
     }
   }, []);
+
+  const handleRefreshHealth = async () => {
+    if (isRefreshingHealth) return;
+    setIsRefreshingHealth(true);
+    try {
+      const res = await adminDashboardApi.getHealth();
+      if (res.data) {
+        setSystemHealth(res.data);
+      }
+    } catch {
+      // Keep previous health snapshot on transient error
+    } finally {
+      setIsRefreshingHealth(false);
+    }
+  };
 
   useEffect(() => {
     void fetchDashboard();
@@ -338,6 +382,232 @@ const AdminDashboardPage = () => {
                 );
               })}
             </div>
+          </div>
+
+          {/* System Health */}
+          <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-xl font-extrabold tracking-tight text-slate-900">
+                {systemHealth
+                  ? systemHealth.overallStatus === 'HEALTHY'
+                    ? 'System Health, Normal.'
+                    : 'System Health, Degraded.'
+                  : 'System Health'}
+              </h2>
+
+              <button
+                type="button"
+                disabled={isRefreshingHealth}
+                onClick={() => void handleRefreshHealth()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:opacity-60"
+              >
+                <RefreshCw
+                  size={12}
+                  className={isRefreshingHealth ? 'animate-spin' : ''}
+                />
+                Refresh
+              </button>
+            </div>
+
+            {isLoading && !systemHealth ? (
+              <div className="flex h-48 items-center justify-center rounded-2xl border border-slate-200/90 bg-white text-sm text-slate-500 shadow-2xs">
+                <span className="inline-flex items-center gap-2">
+                  <LoaderCircle size={15} className="animate-spin text-primary" />
+                  Checking system health...
+                </span>
+              </div>
+            ) : !systemHealth ? (
+              <div className="flex h-48 items-center justify-center rounded-2xl border border-slate-200/90 bg-white text-sm text-slate-400 shadow-2xs">
+                System health metrics unavailable.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
+                {/* Left: 2x2 Status Cards */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:col-span-7">
+                  {/* Database */}
+                  <div className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/60 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white">
+                        <Database size={18} />
+                      </div>
+                      <StatusBadge
+                        label={
+                          systemHealth.database.status === 'UP'
+                            ? 'Operational'
+                            : 'Down'
+                        }
+                        tone={
+                          systemHealth.database.status === 'UP'
+                            ? 'success'
+                            : 'danger'
+                        }
+                      />
+                    </div>
+                    <div className="mt-4">
+                      <p className="text-sm font-bold text-slate-900">
+                        Database
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        PostgreSQL · {systemHealth.database.latencyMs} ms latency
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* File Storage */}
+                  <div className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/60 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white">
+                        <HardDrive size={18} />
+                      </div>
+                      <StatusBadge
+                        label={
+                          systemHealth.storage.status === 'UP'
+                            ? 'Operational'
+                            : 'Down'
+                        }
+                        tone={
+                          systemHealth.storage.status === 'UP'
+                            ? 'success'
+                            : 'danger'
+                        }
+                      />
+                    </div>
+                    <div className="mt-4">
+                      <p className="text-sm font-bold text-slate-900">
+                        File Storage
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {formatStorageSize(systemHealth.storage.freeSpaceMb)}{' '}
+                        available
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Email Service */}
+                  <div className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/60 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white">
+                        <Mail size={18} />
+                      </div>
+                      <StatusBadge
+                        label={
+                          systemHealth.mailConfigured
+                            ? 'Operational'
+                            : 'Not Set'
+                        }
+                        tone={
+                          systemHealth.mailConfigured ? 'success' : 'warning'
+                        }
+                      />
+                    </div>
+                    <div className="mt-4">
+                      <p className="text-sm font-bold text-slate-900">
+                        Email Service
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        Verification &amp; notifications
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Server Uptime (Primary Navy Card) */}
+                  <div className="flex flex-col justify-between rounded-xl bg-primary p-4 text-white">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
+                      <Timer size={18} />
+                    </div>
+                    <div className="mt-4">
+                      <p className="text-2xl font-extrabold leading-tight">
+                        {formatUptime(systemHealth.uptimeSeconds)}
+                      </p>
+                      <p className="mt-1 text-xs text-blue-100">
+                        Server uptime since last restart
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right: JVM Memory Semi-Circle Gauge Card */}
+                <div className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/60 p-5 md:col-span-5">
+                  <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                    <Cpu size={16} className="text-primary" />
+                    <span>JVM Memory</span>
+                  </div>
+
+                  {(() => {
+                    const pct = Math.min(
+                      100,
+                      Math.max(0, systemHealth.memory.usagePercent)
+                    );
+                    const radius = 64;
+                    const halfCircumference = Math.PI * radius;
+                    const dashOffset =
+                      halfCircumference - (pct / 100) * halfCircumference;
+                    const freeMb = Math.max(
+                      0,
+                      systemHealth.memory.maxMb - systemHealth.memory.usedMb
+                    );
+
+                    return (
+                      <>
+                        <div className="relative mx-auto mt-3 flex w-full max-w-[210px] flex-col items-center">
+                          <svg
+                            viewBox="0 0 160 94"
+                            className="w-full overflow-visible"
+                          >
+                            <path
+                              d="M 16 80 A 64 64 0 0 1 144 80"
+                              fill="none"
+                              stroke="#e2e8f0"
+                              strokeWidth="15"
+                              strokeLinecap="round"
+                            />
+                            <path
+                              d="M 16 80 A 64 64 0 0 1 144 80"
+                              fill="none"
+                              stroke="#082894"
+                              strokeWidth="15"
+                              strokeLinecap="round"
+                              strokeDasharray={halfCircumference}
+                              strokeDashoffset={dashOffset}
+                              className="transition-all duration-500"
+                            />
+                          </svg>
+                          <div className="-mt-9 text-center">
+                            <p className="text-2xl font-extrabold tracking-tight text-slate-900">
+                              {pct.toFixed(1)}%
+                            </p>
+                            <p className="text-xs text-slate-400">
+                              of heap in use
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="mt-5 space-y-2 border-t border-slate-100 pt-3.5 text-xs">
+                          <div className="flex items-center justify-between">
+                            <span className="inline-flex items-center gap-2 text-slate-500">
+                              <span className="h-2 w-2 rounded-full bg-primary" />
+                              Used
+                            </span>
+                            <span className="font-bold text-slate-800">
+                              {systemHealth.memory.usedMb.toLocaleString()} MB
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="inline-flex items-center gap-2 text-slate-500">
+                              <span className="h-2 w-2 rounded-full bg-slate-300" />
+                              Available
+                            </span>
+                            <span className="font-bold text-slate-800">
+                              {freeMb.toLocaleString()} MB
+                            </span>
+                          </div>
+                        </div>
+                      </>
+                    );
+                  })()}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* 15-Day Registrations Trend */}

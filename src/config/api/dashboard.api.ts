@@ -40,7 +40,33 @@ export interface AdminDashboardOverview {
   trendRangeLabel: string;
 }
 
+export interface AdminSystemHealth {
+  overallStatus: 'HEALTHY' | 'DEGRADED';
+  checkedAt: string;
+  database: {
+    status: 'UP' | 'DOWN';
+    latencyMs: number;
+    detail: string;
+  };
+  storage: {
+    status: 'UP' | 'DOWN';
+    freeSpaceMb: number;
+    totalSpaceMb: number;
+    detail: string;
+  };
+  memory: {
+    usedMb: number;
+    maxMb: number;
+    usagePercent: number;
+  };
+  mailConfigured: boolean;
+  uptimeSeconds: number;
+}
+
 export const adminDashboardApi = {
   getOverview: () =>
     apiClient.get<AdminDashboardOverview>('/admin/dashboard/overview'),
+
+  getHealth: () =>
+    apiClient.get<AdminSystemHealth>('/admin/dashboard/health'),
 };
