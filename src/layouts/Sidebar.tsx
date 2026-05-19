@@ -144,10 +144,14 @@ const Sidebar = ({ role, mobileOpen, onCloseMobile }: SidebarProps) => {
             <div className="space-y-1">
               {section.items.map((item) => {
                 const Icon = item.icon;
+                const hasChildNavItem = config.sections.some((s) =>
+                  s.items.some((other) => other.path.startsWith(`${item.path}/`))
+                );
                 return (
                   <NavLink
                     key={item.path}
                     to={item.path}
+                    end={hasChildNavItem}
                     onClick={onCloseMobile}
                     className={navLinkClass}
                   >
