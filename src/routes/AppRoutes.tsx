@@ -7,6 +7,7 @@ import ForgotPasswordPage from '../features/auth/ForgotPasswordPage';
 import MainLayout from '../layouts/MainLayout';
 import StudentDashboardPage from '../features/student/StudentDashboardPage';
 import ProviderDashboardPage from '../features/provider/ProviderDashboardPage';
+import ProviderCreateScholarshipPage from '../features/provider/ProviderCreateScholarshipPage';
 import AdminDashboardPage from '../features/admin/AdminDashboardPage';
 import ProviderAccountsPage from '../features/admin/ProviderAccountsPage';
 import ProviderDetailsPage from '../features/admin/ProviderDetailsPage';
@@ -96,12 +97,7 @@ const AppRoutes = () => {
         />
         <Route
           path="programs/create"
-          element={
-            <PagePlaceholder
-              title="Create Scholarship"
-              description="Publish a new scholarship program with custom requirements."
-            />
-          }
+          element={<ProviderCreateScholarshipPage />}
         />
         <Route
           path="applicants"
