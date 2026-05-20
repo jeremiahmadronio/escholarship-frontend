@@ -8,6 +8,7 @@ import MainLayout from '../layouts/MainLayout';
 import StudentDashboardPage from '../features/student/StudentDashboardPage';
 import ProviderDashboardPage from '../features/provider/ProviderDashboardPage';
 import ProviderCreateScholarshipPage from '../features/provider/ProviderCreateScholarshipPage';
+import ProviderScholarshipsPage from '../features/provider/ProviderScholarshipsPage';
 import AdminDashboardPage from '../features/admin/AdminDashboardPage';
 import ProviderAccountsPage from '../features/admin/ProviderAccountsPage';
 import ProviderDetailsPage from '../features/admin/ProviderDetailsPage';
@@ -88,12 +89,7 @@ const AppRoutes = () => {
         <Route path="dashboard" element={<ProviderDashboardPage />} />
         <Route
           path="programs"
-          element={
-            <PagePlaceholder
-              title="My Scholarships"
-              description="Manage your published and draft scholarship programs."
-            />
-          }
+          element={<ProviderScholarshipsPage />}
         />
         <Route
           path="programs/create"

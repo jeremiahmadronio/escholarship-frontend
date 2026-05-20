@@ -61,7 +61,49 @@ export interface ScholarshipResponse {
   }>;
 }
 
+export interface ProviderScholarshipKpi {
+  publishedPrograms: number;
+  draftPrograms: number;
+  pausedPrograms: number;
+  closedPrograms: number;
+  totalSlotsOffered: number;
+  totalApplicants: number;
+  filledSlots: number;
+  slotUtilizationPercent: number;
+}
+
+export interface ProviderScholarshipSummary {
+  id: number;
+  title: string;
+  status: string;
+  slotsAvailable: number | null;
+  filledSlots: number;
+  applicantCount: number;
+  applicationStart: string | null;
+  applicationEnd: string | null;
+  yearLevel: string;
+  targetCourses: string[];
+  createdAt: string;
+}
+
 export const providerScholarshipApi = {
+  getKpis: () =>
+    apiClient.get<ProviderScholarshipKpi>('/provider/scholarships/kpis'),
+  listScholarships: () =>
+    apiClient.get<ProviderScholarshipSummary[]>('/provider/scholarships'),
+  getScholarship: (id: number) =>
+    apiClient.get<ScholarshipResponse>(`/provider/scholarships/${id}`),
   createScholarship: (payload: CreateScholarshipPayload) =>
     apiClient.post<ScholarshipResponse>('/provider/scholarships', payload),
+  updateStatus: (id: number, status: 'PUBLISHED' | 'CLOSED') =>
+    apiClient.patch<ProviderScholarshipSummary>(
+      `/provider/scholarships/${id}/status`,
+      { status }
+    ),
+  duplicateScholarship: (id: number) =>
+    apiClient.post<ProviderScholarshipSummary>(
+      `/provider/scholarships/${id}/duplicate`
+    ),
+  deleteScholarship: (id: number) =>
+    apiClient.delete<void>(`/provider/scholarships/${id}`),
 };
