@@ -8,18 +8,15 @@ import {
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
+  Archive,
   Award,
   BookOpen,
-  Copy,
-  Edit3,
   Eye,
   MoreVertical,
-  PlayCircle,
   Plus,
   Trash2,
   TrendingUp,
   Users,
-  XCircle,
 } from 'lucide-react';
 import { StatsGrid, type StatItem } from '../../components/ui/StatsCard';
 import DataTable, {
@@ -42,6 +39,30 @@ interface ActionMenuState {
   top: number;
   left: number;
 }
+
+const SHORT_COURSE_LABELS: Record<string, string> = {
+  'All Accredited Programs': 'All Courses',
+  'STEM / Computer Science & IT': 'STEM & IT',
+  'Engineering & Tech': 'Engineering',
+  'Business & Accountancy': 'Business',
+  'Teacher Education': 'Education',
+  'Health Sciences / Nursing': 'Health Sciences',
+  'Arts & Humanities': 'Arts',
+  'Social Sciences': 'Social Sciences',
+};
+
+const formatProgramSubtitle = (row: ProviderScholarshipSummary): string => {
+  const yearText = row.yearLevel === 'ANY' ? 'All Levels' : row.yearLevel;
+  if (row.targetCourses.length === 0) {
+    return `All Courses · ${yearText}`;
+  }
+  if (row.targetCourses.length === 1) {
+    const label =
+      SHORT_COURSE_LABELS[row.targetCourses[0]] ?? row.targetCourses[0];
+    return `${label} · ${yearText}`;
+  }
+  return `${row.targetCourses.length} Courses · ${yearText}`;
+};
 
 const formatShortDate = (iso: string | null): string => {
   if (!iso) return '—';
@@ -75,6 +96,8 @@ const ProviderScholarshipsPage = () => {
   const [isLoading, setIsLoading] = useState(true);
 
   const [actionMenu, setActionMenu] = useState<ActionMenuState | null>(null);
+  const [archiveTarget, setArchiveTarget] =
+    useState<ProviderScholarshipSummary | null>(null);
   const [deleteTarget, setDeleteTarget] =
     useState<ProviderScholarshipSummary | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -204,53 +227,28 @@ const ProviderScholarshipsPage = () => {
     );
   };
 
-  const handleStatusChange = async (
-    row: ProviderScholarshipSummary,
-    nextStatus: 'PUBLISHED' | 'CLOSED'
-  ) => {
-    setActionMenu(null);
+  const handleConfirmArchive = async () => {
+    if (!archiveTarget) return;
     setIsProcessing(true);
     try {
-      await providerScholarshipApi.updateStatus(row.id, nextStatus);
+      await providerScholarshipApi.updateStatus(archiveTarget.id, 'ARCHIVED');
+      const archivedTitle = archiveTarget.title;
+      setArchiveTarget(null);
       await loadData();
       setFeedback({
         open: true,
         variant: 'success',
-        title: 'Status Updated',
-        message: `"${row.title}" is now ${nextStatus.toLowerCase()}.`,
+        title: 'Program Archived',
+        message: `"${archivedTitle}" has been archived.`,
       });
     } catch (err) {
+      setArchiveTarget(null);
       setFeedback({
         open: true,
         variant: 'error',
-        title: 'Update Failed',
+        title: 'Archive Failed',
         message:
-          err instanceof Error ? err.message : 'Failed to update status.',
-      });
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
-  const handleDuplicate = async (row: ProviderScholarshipSummary) => {
-    setActionMenu(null);
-    setIsProcessing(true);
-    try {
-      await providerScholarshipApi.duplicateScholarship(row.id);
-      await loadData();
-      setFeedback({
-        open: true,
-        variant: 'success',
-        title: 'Program Duplicated',
-        message: `Created a draft copy of "${row.title}".`,
-      });
-    } catch (err) {
-      setFeedback({
-        open: true,
-        variant: 'error',
-        title: 'Duplicate Failed',
-        message:
-          err instanceof Error ? err.message : 'Failed to duplicate program.',
+          err instanceof Error ? err.message : 'Failed to archive program.',
       });
     } finally {
       setIsProcessing(false);
@@ -290,30 +288,20 @@ const ProviderScholarshipsPage = () => {
       key: 'program',
       header: 'Program',
       className: 'min-w-[280px]',
-      render: (row) => {
-        const extraCourses =
-          row.targetCourses.length > 1 ? ` +${row.targetCourses.length - 1}` : '';
-        const courseText =
-          row.targetCourses.length > 0
-            ? `${row.targetCourses[0]}${extraCourses}`
-            : 'All Accredited Programs';
-        const yearText = row.yearLevel === 'ANY' ? 'All Levels' : row.yearLevel;
-
-        return (
-          <div className="min-w-0 py-1.5">
-            <button
-              type="button"
-              onClick={() => navigate(`/provider/programs/${row.id}`)}
-              className="block truncate text-left text-[15.5px] font-semibold leading-snug text-slate-900 transition-colors hover:text-primary"
-            >
-              {row.title}
-            </button>
-            <p className="mt-1 truncate text-[13.5px] font-normal text-slate-500">
-              {courseText} · {yearText} · Nationwide
-            </p>
-          </div>
-        );
-      },
+      render: (row) => (
+        <div className="min-w-0 py-1.5">
+          <button
+            type="button"
+            onClick={() => navigate(`/provider/programs/${row.id}`)}
+            className="block truncate text-left text-[15.5px] font-semibold leading-snug text-slate-900 transition-colors hover:text-primary"
+          >
+            {row.title}
+          </button>
+          <p className="mt-1 truncate text-[13px] font-normal text-slate-500">
+            {formatProgramSubtitle(row)}
+          </p>
+        </div>
+      ),
     },
     {
       key: 'slots',
@@ -460,52 +448,17 @@ const ProviderScholarshipsPage = () => {
 
             <button
               type="button"
+              disabled={isProcessing}
               onClick={() => {
-                const id = actionMenu.row.id;
+                const target = actionMenu.row;
                 setActionMenu(null);
-                navigate(`/provider/programs/${id}/edit`);
+                setArchiveTarget(target);
               }}
               className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
-              <Edit3 size={14} className="text-slate-400" />
-              Edit program
+              <Archive size={14} className="text-slate-400" />
+              Archive
             </button>
-
-            <button
-              type="button"
-              disabled={isProcessing}
-              onClick={() => handleDuplicate(actionMenu.row)}
-              className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
-              <Copy size={14} className="text-slate-400" />
-              Duplicate
-            </button>
-
-            {actionMenu.row.status.toUpperCase() !== 'PUBLISHED' && (
-              <button
-                type="button"
-                disabled={isProcessing}
-                onClick={() => handleStatusChange(actionMenu.row, 'PUBLISHED')}
-                className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
-              >
-                <PlayCircle size={14} className="text-slate-400" />
-                {actionMenu.row.status.toUpperCase() === 'DRAFT'
-                  ? 'Publish'
-                  : 'Reopen'}
-              </button>
-            )}
-
-            {actionMenu.row.status.toUpperCase() !== 'CLOSED' && (
-              <button
-                type="button"
-                disabled={isProcessing}
-                onClick={() => handleStatusChange(actionMenu.row, 'CLOSED')}
-                className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
-              >
-                <XCircle size={14} className="text-slate-400" />
-                Close
-              </button>
-            )}
 
             <div className="my-1 border-t border-slate-100" />
 
@@ -525,6 +478,21 @@ const ProviderScholarshipsPage = () => {
           </div>,
           document.body
         )}
+
+      <ConfirmModal
+        open={Boolean(archiveTarget)}
+        title="Archive Scholarship Program"
+        message={
+          archiveTarget
+            ? `Are you sure you want to archive "${archiveTarget.title}"?`
+            : ''
+        }
+        confirmLabel="Archive"
+        variant="warning"
+        isConfirming={isProcessing}
+        onConfirm={handleConfirmArchive}
+        onClose={() => setArchiveTarget(null)}
+      />
 
       <ConfirmModal
         open={Boolean(deleteTarget)}

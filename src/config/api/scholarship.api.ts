@@ -97,7 +97,7 @@ export const providerScholarshipApi = {
     apiClient.post<ScholarshipResponse>('/provider/scholarships', payload),
   updateScholarship: (id: number, payload: CreateScholarshipPayload) =>
     apiClient.put<ScholarshipResponse>(`/provider/scholarships/${id}`, payload),
-  updateStatus: (id: number, status: 'PUBLISHED' | 'CLOSED') =>
+  updateStatus: (id: number, status: 'PUBLISHED' | 'CLOSED' | 'ARCHIVED') =>
     apiClient.patch<ProviderScholarshipSummary>(
       `/provider/scholarships/${id}/status`,
       { status }
