@@ -9,6 +9,7 @@ import StudentDashboardPage from '../features/student/StudentDashboardPage';
 import ProviderDashboardPage from '../features/provider/ProviderDashboardPage';
 import ProviderCreateScholarshipPage from '../features/provider/ProviderCreateScholarshipPage';
 import ProviderScholarshipsPage from '../features/provider/ProviderScholarshipsPage';
+import ProviderScholarshipDetailsPage from '../features/provider/ProviderScholarshipDetailsPage';
 import AdminDashboardPage from '../features/admin/AdminDashboardPage';
 import ProviderAccountsPage from '../features/admin/ProviderAccountsPage';
 import ProviderDetailsPage from '../features/admin/ProviderDetailsPage';
@@ -90,6 +91,14 @@ const AppRoutes = () => {
         <Route
           path="programs"
           element={<ProviderScholarshipsPage />}
+        />
+        <Route
+          path="programs/:scholarshipId"
+          element={<ProviderScholarshipDetailsPage />}
+        />
+        <Route
+          path="programs/:scholarshipId/edit"
+          element={<ProviderCreateScholarshipPage />}
         />
         <Route
           path="programs/create"

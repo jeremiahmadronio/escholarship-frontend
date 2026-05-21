@@ -1,5 +1,5 @@
-import { useState, type KeyboardEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState, type KeyboardEvent } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
   AlertCircle,
   Check,
@@ -124,8 +124,15 @@ const parseCurrencyValue = (formatted: string): number | undefined => {
 
 const ProviderCreateScholarshipPage = () => {
   const navigate = useNavigate();
+  const { scholarshipId } = useParams();
+  const parsedScholarshipId = scholarshipId ? Number(scholarshipId) : null;
+  const isEditMode =
+    parsedScholarshipId !== null &&
+    Number.isSafeInteger(parsedScholarshipId) &&
+    parsedScholarshipId > 0;
 
   const [currentStep, setCurrentStep] = useState(1);
+  const [isLoadingInitial, setIsLoadingInitial] = useState(isEditMode);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [stepError, setStepError] = useState('');
 
@@ -325,19 +332,26 @@ const ProviderCreateScholarshipPage = () => {
     setStepError('');
     setIsSubmitting(true);
     try {
-      const res = await providerScholarshipApi.createScholarship(
-        buildPayload(publish)
-      );
+      const payload = buildPayload(publish);
+      const res = isEditMode && parsedScholarshipId
+        ? await providerScholarshipApi.updateScholarship(parsedScholarshipId, payload)
+        : await providerScholarshipApi.createScholarship(payload);
       setFeedback({
         open: true,
         variant: 'success',
-        title: publish ? 'Scholarship Published' : 'Draft Saved',
+        title: isEditMode
+          ? publish
+            ? 'Program Updated & Published'
+            : 'Draft Updated'
+          : publish
+            ? 'Scholarship Published'
+            : 'Draft Saved',
         message:
           res.message ||
           (publish
             ? 'Your scholarship program is now published and visible to eligible students.'
             : 'Your scholarship program draft has been saved.'),
-        shouldRedirect: publish,
+        shouldRedirect: publish || isEditMode,
       });
     } catch (err) {
       setFeedback({
@@ -417,16 +431,138 @@ const ProviderCreateScholarshipPage = () => {
     setEssayPrompts((prev) => prev.filter((_, idx) => idx !== index));
   };
 
+  useEffect(() => {
+    if (!isEditMode || !parsedScholarshipId) {
+      setIsLoadingInitial(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingInitial(true);
+    void providerScholarshipApi
+      .getScholarship(parsedScholarshipId)
+      .then((res) => {
+        if (cancelled || !res.data) return;
+        const data = res.data;
+        setMetadata({
+          title: data.title ?? '',
+          description: data.description ?? '',
+          slots: data.slotsAvailable !== null ? String(data.slotsAvailable) : '',
+          startDate: data.applicationStart ?? '',
+          endDate: data.applicationEnd ?? '',
+          tuitionSubsidy:
+            data.tuitionSubsidy !== null
+              ? formatCurrencyInput(String(data.tuitionSubsidy))
+              : '',
+          monthlyAllowance:
+            data.monthlyAllowance !== null
+              ? formatCurrencyInput(String(data.monthlyAllowance))
+              : '',
+          bookAllowance:
+            data.bookAllowance !== null
+              ? formatCurrencyInput(String(data.bookAllowance))
+              : '',
+        });
+
+        const sectorState: Record<PrioritySectorKey, boolean> = {
+          pwd: false,
+          fourPs: false,
+          indigenous: false,
+          soloParent: false,
+          ofwChild: false,
+          calamity: false,
+        };
+        PRIORITY_SECTORS.forEach((s) => {
+          if (data.prioritySectors.includes(s.label)) {
+            sectorState[s.key] = true;
+          }
+        });
+
+        setEligibility({
+          enforceMinGwa: data.enforceMinGwa,
+          minGwa: data.minGwa !== null ? data.minGwa.toFixed(2) : '2.00',
+          targetCourses:
+            data.targetCourses.length > 0
+              ? data.targetCourses
+              : ['All Accredited Programs'],
+          maxIncome:
+            data.maxHouseholdIncome !== null
+              ? formatCurrencyInput(String(data.maxHouseholdIncome))
+              : '',
+          yearLevel: data.yearLevel || 'ANY',
+          prioritySectors: sectorState,
+        });
+
+        const docState: Record<DocumentKey, boolean> = {
+          PSA_BIRTH: false,
+          FORM_138: false,
+          GOOD_MORAL: false,
+          ITR_PARENT: false,
+          INDIGENCY: false,
+          BRGY_RESIDENCY: false,
+          ENROLLMENT_CERT: false,
+          ID_PHOTO: false,
+          PHILSYS_ID: false,
+        };
+        const customDocs: CustomDocument[] = [];
+        data.requirements.forEach((req, idx) => {
+          const matchedDefault = DEFAULT_DOCUMENTS.find(
+            (d) => d.key === req.docCode
+          );
+          if (matchedDefault && !req.isCustom) {
+            docState[matchedDefault.key] = true;
+          } else {
+            customDocs.push({
+              id: `existing-${req.id}-${idx}`,
+              name: req.label,
+              checked: true,
+            });
+          }
+        });
+        setDocuments(docState);
+        setCustomDocsList(customDocs);
+        setEssayPrompts(data.essayPrompts.map((p) => p.prompt));
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setStepError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load scholarship program for editing.'
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingInitial(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isEditMode, parsedScholarshipId]);
+
+  if (isLoadingInitial) {
+    return (
+      <div className="flex h-64 items-center justify-center rounded-2xl border border-slate-200 bg-white text-sm text-slate-500">
+        <span className="inline-flex items-center gap-2">
+          <LoaderCircle size={16} className="animate-spin text-primary" />
+          Loading scholarship program...
+        </span>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       {/* Program Builder Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Create a Scholarship
+            {isEditMode ? 'Edit Scholarship' : 'Create a Scholarship'}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Program Builder · Publish a new scholarship program with custom requirements
+            {isEditMode
+              ? 'Program Builder · Update your scholarship details, eligibility, and requirements'
+              : 'Program Builder · Publish a new scholarship program with custom requirements'}
           </p>
         </div>
 

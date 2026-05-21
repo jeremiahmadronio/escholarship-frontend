@@ -463,7 +463,7 @@ const ProviderScholarshipsPage = () => {
               onClick={() => {
                 const id = actionMenu.row.id;
                 setActionMenu(null);
-                navigate(`/provider/programs/${id}`);
+                navigate(`/provider/programs/${id}/edit`);
               }}
               className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
