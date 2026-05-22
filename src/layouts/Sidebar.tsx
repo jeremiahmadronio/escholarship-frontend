@@ -8,12 +8,18 @@ import {
   adminSettingsApi,
   type AdminProfileData,
 } from '../config/api/adminSettings.api';
+import {
+  providerSettingsApi,
+  type ProviderProfileData,
+} from '../config/api/providerSettings.api';
 import { useAuth } from '../hooks/useAuth';
 import type { Role } from '../types';
 
 const API_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '');
 
 export const ADMIN_PROFILE_UPDATED_EVENT = 'escholar:admin-profile-updated';
+export const PROVIDER_PROFILE_UPDATED_EVENT =
+  'escholar:provider-profile-updated';
 
 interface SidebarProps {
   role: Role;
@@ -26,41 +32,79 @@ const Sidebar = ({ role, mobileOpen, onCloseMobile }: SidebarProps) => {
   const { user, logout } = useAuth();
   const config = ROLE_PORTAL_CONFIG[role];
   const [adminProfile, setAdminProfile] = useState<AdminProfileData | null>(null);
+  const [providerProfile, setProviderProfile] =
+    useState<ProviderProfileData | null>(null);
   const [photoVersion, setPhotoVersion] = useState(0);
   const [photoFailed, setPhotoFailed] = useState(false);
 
   useEffect(() => {
-    if (role !== 'ADMIN') return;
+    if (role !== 'ADMIN' && role !== 'PROVIDER') return;
 
     let active = true;
-    const loadAdminProfile = async () => {
+    const loadProfile = async () => {
       try {
-        const res = await adminSettingsApi.getProfile();
-        if (active && res.data) {
-          setAdminProfile(res.data);
-          setPhotoFailed(false);
+        if (role === 'ADMIN') {
+          const res = await adminSettingsApi.getProfile();
+          if (active && res.data) {
+            setAdminProfile(res.data);
+            setPhotoFailed(false);
+          }
+        } else {
+          const res = await providerSettingsApi.getProfile();
+          if (active && res.data) {
+            setProviderProfile(res.data);
+            setPhotoFailed(false);
+          }
         }
       } catch {
         // Keep fallback display if profile fetch fails
       }
     };
-    void loadAdminProfile();
+    void loadProfile();
 
-    const handleUpdated = (event: Event) => {
+    const handleAdminUpdated = (event: Event) => {
       const custom = event as CustomEvent<AdminProfileData | undefined>;
       if (custom.detail) {
         setAdminProfile(custom.detail);
         setPhotoFailed(false);
         setPhotoVersion((v) => v + 1);
       } else {
-        void loadAdminProfile();
+        void loadProfile();
       }
     };
 
-    window.addEventListener(ADMIN_PROFILE_UPDATED_EVENT, handleUpdated);
+    const handleProviderUpdated = (event: Event) => {
+      const custom = event as CustomEvent<ProviderProfileData | undefined>;
+      if (custom.detail) {
+        setProviderProfile(custom.detail);
+        setPhotoFailed(false);
+        setPhotoVersion((v) => v + 1);
+      } else {
+        void loadProfile();
+      }
+    };
+
+    if (role === 'ADMIN') {
+      window.addEventListener(ADMIN_PROFILE_UPDATED_EVENT, handleAdminUpdated);
+      return () => {
+        active = false;
+        window.removeEventListener(
+          ADMIN_PROFILE_UPDATED_EVENT,
+          handleAdminUpdated
+        );
+      };
+    }
+
+    window.addEventListener(
+      PROVIDER_PROFILE_UPDATED_EVENT,
+      handleProviderUpdated
+    );
     return () => {
       active = false;
-      window.removeEventListener(ADMIN_PROFILE_UPDATED_EVENT, handleUpdated);
+      window.removeEventListener(
+        PROVIDER_PROFILE_UPDATED_EVENT,
+        handleProviderUpdated
+      );
     };
   }, [role]);
 
@@ -90,23 +134,52 @@ const Sidebar = ({ role, mobileOpen, onCloseMobile }: SidebarProps) => {
       : config.defaultUser.initials;
   })();
 
+  const providerInitials = (() => {
+    const words = (providerProfile?.organizationName ?? '')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    if (words.length >= 2) return `${words[0][0]}${words[1][0]}`.toUpperCase();
+    if (words.length === 1 && words[0].length >= 2) {
+      return words[0].slice(0, 2).toUpperCase();
+    }
+    return config.defaultUser.initials;
+  })();
+
+  const rawPhotoUrl =
+    role === 'ADMIN'
+      ? adminProfile?.photoUrl
+      : role === 'PROVIDER'
+        ? providerProfile?.logoUrl
+        : null;
+
   const adminPhotoSrc =
-    role === 'ADMIN' && adminProfile?.photoUrl && !photoFailed
-      ? `${adminProfile.photoUrl.startsWith('/') ? `${API_ORIGIN}${adminProfile.photoUrl}` : adminProfile.photoUrl}?v=${photoVersion}`
+    rawPhotoUrl && !photoFailed
+      ? `${rawPhotoUrl.startsWith('/') ? `${API_ORIGIN}${rawPhotoUrl}` : rawPhotoUrl}?v=${photoVersion}`
       : null;
 
   const displayInitials =
-    role === 'ADMIN' ? adminInitials : config.defaultUser.initials;
+    role === 'ADMIN'
+      ? adminInitials
+      : role === 'PROVIDER'
+        ? providerInitials
+        : config.defaultUser.initials;
   const displayName =
     role === 'ADMIN'
       ? 'System Admin'
-      : user?.email || config.defaultUser.name;
+      : role === 'PROVIDER'
+        ? providerProfile?.organizationName?.trim() || config.defaultUser.name
+        : user?.email || config.defaultUser.name;
   const displaySublabel =
     role === 'ADMIN'
       ? adminProfile?.username?.trim()
         ? `@${adminProfile.username.trim()}`
         : user?.email || 'Administrator'
-      : config.defaultUser.sublabel;
+      : role === 'PROVIDER'
+        ? providerProfile?.representativeName?.trim() ||
+          user?.email ||
+          config.defaultUser.sublabel
+        : config.defaultUser.sublabel;
 
   const sidebarContent = (
     <div className="flex flex-col h-full bg-white border-r border-slate-200 w-[252px]">

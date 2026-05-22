@@ -86,6 +86,77 @@ export interface ProviderScholarshipSummary {
   createdAt: string;
 }
 
+export interface StudentScholarshipSummary {
+  id: number;
+  title: string;
+  description: string | null;
+  providerName: string;
+  organizationType: string;
+  tuitionSubsidy: number | null;
+  monthlyAllowance: number | null;
+  bookAllowance: number | null;
+  enforceMinGwa: boolean;
+  minGwa: number | null;
+  slotsAvailable: number | null;
+  slotsLeft: number;
+  applicationStart: string | null;
+  applicationEnd: string | null;
+  yearLevel: string;
+  targetCourses: string[];
+  prioritySectors: string[];
+  eligible: boolean;
+  matchScore: number;
+  matchReasons: string[];
+  ineligibleReasons: string[];
+}
+
+export interface StudentScholarshipDetail {
+  id: number;
+  title: string;
+  description: string | null;
+  providerName: string;
+  organizationType: string;
+  providerWebsite: string | null;
+  tuitionSubsidy: number | null;
+  monthlyAllowance: number | null;
+  bookAllowance: number | null;
+  enforceMinGwa: boolean;
+  minGwa: number | null;
+  maxHouseholdIncome: number | null;
+  slotsAvailable: number | null;
+  slotsLeft: number;
+  applicationStart: string | null;
+  applicationEnd: string | null;
+  yearLevel: string;
+  residencyType: string;
+  targetCourses: string[];
+  prioritySectors: string[];
+  requirements: Array<{
+    id: number;
+    docCode: string;
+    label: string;
+    isCustom: boolean;
+    sortOrder: number;
+  }>;
+  essayPrompts: Array<{
+    id: number;
+    prompt: string;
+    maxWords: number;
+    sortOrder: number;
+  }>;
+  eligible: boolean;
+  matchScore: number;
+  matchReasons: string[];
+  ineligibleReasons: string[];
+}
+
+export const studentScholarshipApi = {
+  browseScholarships: () =>
+    apiClient.get<StudentScholarshipSummary[]>('/student/scholarships'),
+  getScholarshipDetails: (id: number) =>
+    apiClient.get<StudentScholarshipDetail>(`/student/scholarships/${id}`),
+};
+
 export const providerScholarshipApi = {
   getKpis: () =>
     apiClient.get<ProviderScholarshipKpi>('/provider/scholarships/kpis'),

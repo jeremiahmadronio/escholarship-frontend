@@ -6,10 +6,12 @@ import CompleteProfilePage from '../features/auth/CompleteProfilePage';
 import ForgotPasswordPage from '../features/auth/ForgotPasswordPage';
 import MainLayout from '../layouts/MainLayout';
 import StudentDashboardPage from '../features/student/StudentDashboardPage';
+import BrowseScholarshipsPage from '../features/student/BrowseScholarshipsPage';
 import ProviderDashboardPage from '../features/provider/ProviderDashboardPage';
 import ProviderCreateScholarshipPage from '../features/provider/ProviderCreateScholarshipPage';
 import ProviderScholarshipsPage from '../features/provider/ProviderScholarshipsPage';
 import ProviderScholarshipDetailsPage from '../features/provider/ProviderScholarshipDetailsPage';
+import ProviderSettingsPage from '../features/provider/ProviderSettingsPage';
 import AdminDashboardPage from '../features/admin/AdminDashboardPage';
 import ProviderAccountsPage from '../features/admin/ProviderAccountsPage';
 import ProviderDetailsPage from '../features/admin/ProviderDetailsPage';
@@ -39,12 +41,7 @@ const AppRoutes = () => {
         <Route path="dashboard" element={<StudentDashboardPage />} />
         <Route
           path="scholarships"
-          element={
-            <PagePlaceholder
-              title="Browse Scholarships"
-              description="Discover and filter verified scholarship programs."
-            />
-          }
+          element={<BrowseScholarshipsPage />}
         />
         <Route
           path="saved"
@@ -124,12 +121,7 @@ const AppRoutes = () => {
         />
         <Route
           path="settings"
-          element={
-            <PagePlaceholder
-              title="Account Settings"
-              description="Manage your organization profile and security settings."
-            />
-          }
+          element={<ProviderSettingsPage />}
         />
       </Route>
 
