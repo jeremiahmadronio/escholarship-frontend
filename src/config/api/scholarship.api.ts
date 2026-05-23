@@ -108,6 +108,7 @@ export interface StudentScholarshipSummary {
   matchScore: number;
   matchReasons: string[];
   ineligibleReasons: string[];
+  saved: boolean;
 }
 
 export interface StudentScholarshipDetail {
@@ -148,13 +149,20 @@ export interface StudentScholarshipDetail {
   matchScore: number;
   matchReasons: string[];
   ineligibleReasons: string[];
+  saved: boolean;
 }
 
 export const studentScholarshipApi = {
   browseScholarships: () =>
     apiClient.get<StudentScholarshipSummary[]>('/student/scholarships'),
+  listSavedScholarships: () =>
+    apiClient.get<StudentScholarshipSummary[]>('/student/scholarships/saved'),
   getScholarshipDetails: (id: number) =>
     apiClient.get<StudentScholarshipDetail>(`/student/scholarships/${id}`),
+  saveScholarship: (id: number) =>
+    apiClient.post<void>(`/student/scholarships/${id}/save`),
+  unsaveScholarship: (id: number) =>
+    apiClient.delete<void>(`/student/scholarships/${id}/save`),
 };
 
 export const providerScholarshipApi = {

@@ -45,12 +45,7 @@ const AppRoutes = () => {
         />
         <Route
           path="saved"
-          element={
-            <PagePlaceholder
-              title="Saved Scholarships"
-              description="Review bookmarked programs before applying."
-            />
-          }
+          element={<BrowseScholarshipsPage mode="saved" />}
         />
         <Route
           path="applications"

@@ -17,8 +17,6 @@ import FeedbackModal, {
   type FeedbackVariant,
 } from '../../components/ui/FeedbackModal';
 
-const SAVED_STORAGE_KEY = 'escholar_saved_scholarships';
-
 const SHORT_COURSE_LABELS: Record<string, string> = {
   'All Accredited Programs': 'All Courses',
   'STEM / Computer Science & IT': 'STEM & IT',
@@ -65,7 +63,14 @@ const getPrimaryTag = (item: StudentScholarshipSummary): string => {
   return `${item.targetCourses.length} Courses`;
 };
 
-const BrowseScholarshipsPage = () => {
+interface BrowseScholarshipsPageProps {
+  mode?: 'browse' | 'saved';
+}
+
+const BrowseScholarshipsPage = ({
+  mode = 'browse',
+}: BrowseScholarshipsPageProps) => {
+  const isSavedMode = mode === 'saved';
   const [scholarships, setScholarships] = useState<StudentScholarshipSummary[]>(
     []
   );
@@ -77,17 +82,7 @@ const BrowseScholarshipsPage = () => {
   const [eligibilityFilter, setEligibilityFilter] = useState<
     'ALL' | 'ELIGIBLE'
   >('ALL');
-
-  const [savedIds, setSavedIds] = useState<number[]>(() => {
-    try {
-      const parsed = JSON.parse(
-        localStorage.getItem(SAVED_STORAGE_KEY) || '[]'
-      );
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  });
+  const [savingIds, setSavingIds] = useState<number[]>([]);
 
   const [detailTarget, setDetailTarget] =
     useState<StudentScholarshipSummary | null>(null);
@@ -110,7 +105,9 @@ const BrowseScholarshipsPage = () => {
     setIsLoading(true);
     setErrorMessage('');
     try {
-      const res = await studentScholarshipApi.browseScholarships();
+      const res = isSavedMode
+        ? await studentScholarshipApi.listSavedScholarships()
+        : await studentScholarshipApi.browseScholarships();
       if (res.data) {
         setScholarships(res.data);
       }
@@ -121,19 +118,60 @@ const BrowseScholarshipsPage = () => {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [isSavedMode]);
 
   useEffect(() => {
     void loadScholarships();
   }, [loadScholarships]);
 
-  const toggleSave = (id: number) => {
-    setSavedIds((prev) => {
-      const exists = prev.includes(id);
-      const next = exists ? prev.filter((x) => x !== id) : [...prev, id];
-      localStorage.setItem(SAVED_STORAGE_KEY, JSON.stringify(next));
-      return next;
+  const toggleSave = async (item: StudentScholarshipSummary) => {
+    if (savingIds.includes(item.id)) return;
+    const nextSaved = !item.saved;
+
+    setSavingIds((prev) => [...prev, item.id]);
+    setScholarships((prev) => {
+      if (isSavedMode && !nextSaved) {
+        return prev.filter((s) => s.id !== item.id);
+      }
+      return prev.map((s) =>
+        s.id === item.id ? { ...s, saved: nextSaved } : s
+      );
     });
+    if (detailTarget?.id === item.id) {
+      setDetailTarget((prev) => (prev ? { ...prev, saved: nextSaved } : prev));
+      if (isSavedMode && !nextSaved) {
+        setDetailTarget(null);
+      }
+    }
+
+    try {
+      if (nextSaved) {
+        await studentScholarshipApi.saveScholarship(item.id);
+      } else {
+        await studentScholarshipApi.unsaveScholarship(item.id);
+      }
+    } catch (err) {
+      // Revert optimistic update
+      setScholarships((prev) => {
+        if (isSavedMode && !nextSaved) {
+          return [item, ...prev];
+        }
+        return prev.map((s) =>
+          s.id === item.id ? { ...s, saved: item.saved } : s
+        );
+      });
+      setFeedback({
+        open: true,
+        variant: 'error',
+        title: 'Bookmark Failed',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Unable to update saved scholarship.',
+      });
+    } finally {
+      setSavingIds((prev) => prev.filter((id) => id !== item.id));
+    }
   };
 
   const filteredScholarships = useMemo(() => {
@@ -176,17 +214,21 @@ const BrowseScholarshipsPage = () => {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Browse Scholarships
+            {isSavedMode ? 'Saved Scholarships' : 'Browse Scholarships'}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Explore active scholarship grants ranked by your profile match.
+            {isSavedMode
+              ? 'Review bookmarked programs before applying.'
+              : 'Explore active scholarship grants ranked by your profile match.'}
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-1.5 self-start rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-primary">
-          <Sparkles size={14} />
-          Sorted by Match Score
-        </div>
+        {!isSavedMode && (
+          <div className="inline-flex items-center gap-1.5 self-start rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-primary">
+            <Sparkles size={14} />
+            Sorted by Match Score
+          </div>
+        )}
       </div>
 
       {/* Filter Bar */}
@@ -259,16 +301,20 @@ const BrowseScholarshipsPage = () => {
       ) : filteredScholarships.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-6 py-14 text-center">
           <p className="text-base font-semibold text-slate-800">
-            No matching scholarships found
+            {isSavedMode && scholarships.length === 0
+              ? 'No saved scholarships yet'
+              : 'No matching scholarships found'}
           </p>
           <p className="mt-1 text-sm text-slate-500">
-            Try adjusting your search or filter options.
+            {isSavedMode && scholarships.length === 0
+              ? 'Bookmark scholarship programs from Browse Scholarships to review them here.'
+              : 'Try adjusting your search or filter options.'}
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           {filteredScholarships.map((item) => {
-            const isSaved = savedIds.includes(item.id);
+            const isSaved = item.saved;
             const monthly = formatCurrency(item.monthlyAllowance);
             const tuition = formatCurrency(item.tuitionSubsidy);
             const benefitLabel = monthly
@@ -312,7 +358,8 @@ const BrowseScholarshipsPage = () => {
 
                     <button
                       type="button"
-                      onClick={() => toggleSave(item.id)}
+                      disabled={savingIds.includes(item.id)}
+                      onClick={() => void toggleSave(item)}
                       aria-label={
                         isSaved ? 'Remove bookmark' : 'Save scholarship'
                       }
@@ -448,21 +495,18 @@ const BrowseScholarshipsPage = () => {
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => toggleSave(detailTarget.id)}
+                  disabled={savingIds.includes(detailTarget.id)}
+                  onClick={() => void toggleSave(detailTarget)}
                   aria-label="Bookmark scholarship"
                   className={`rounded-lg p-2 transition-colors ${
-                    savedIds.includes(detailTarget.id)
+                    detailTarget.saved
                       ? 'bg-blue-50 text-primary'
                       : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
                   }`}
                 >
                   <Bookmark
                     size={18}
-                    fill={
-                      savedIds.includes(detailTarget.id)
-                        ? 'currentColor'
-                        : 'none'
-                    }
+                    fill={detailTarget.saved ? 'currentColor' : 'none'}
                   />
                 </button>
                 <button
