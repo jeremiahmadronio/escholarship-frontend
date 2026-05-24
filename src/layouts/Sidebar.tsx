@@ -12,6 +12,10 @@ import {
   providerSettingsApi,
   type ProviderProfileData,
 } from '../config/api/providerSettings.api';
+import {
+  studentSettingsApi,
+  type StudentSettingsProfileData,
+} from '../config/api/studentSettings.api';
 import { useAuth } from '../hooks/useAuth';
 import type { Role } from '../types';
 
@@ -20,6 +24,8 @@ const API_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '');
 export const ADMIN_PROFILE_UPDATED_EVENT = 'escholar:admin-profile-updated';
 export const PROVIDER_PROFILE_UPDATED_EVENT =
   'escholar:provider-profile-updated';
+export const STUDENT_PROFILE_UPDATED_EVENT =
+  'escholar:student-profile-updated';
 
 interface SidebarProps {
   role: Role;
@@ -34,12 +40,12 @@ const Sidebar = ({ role, mobileOpen, onCloseMobile }: SidebarProps) => {
   const [adminProfile, setAdminProfile] = useState<AdminProfileData | null>(null);
   const [providerProfile, setProviderProfile] =
     useState<ProviderProfileData | null>(null);
+  const [studentProfile, setStudentProfile] =
+    useState<StudentSettingsProfileData | null>(null);
   const [photoVersion, setPhotoVersion] = useState(0);
   const [photoFailed, setPhotoFailed] = useState(false);
 
   useEffect(() => {
-    if (role !== 'ADMIN' && role !== 'PROVIDER') return;
-
     let active = true;
     const loadProfile = async () => {
       try {
@@ -49,10 +55,16 @@ const Sidebar = ({ role, mobileOpen, onCloseMobile }: SidebarProps) => {
             setAdminProfile(res.data);
             setPhotoFailed(false);
           }
-        } else {
+        } else if (role === 'PROVIDER') {
           const res = await providerSettingsApi.getProfile();
           if (active && res.data) {
             setProviderProfile(res.data);
+            setPhotoFailed(false);
+          }
+        } else {
+          const res = await studentSettingsApi.getProfile();
+          if (active && res.data) {
+            setStudentProfile(res.data);
             setPhotoFailed(false);
           }
         }
@@ -84,6 +96,19 @@ const Sidebar = ({ role, mobileOpen, onCloseMobile }: SidebarProps) => {
       }
     };
 
+    const handleStudentUpdated = (event: Event) => {
+      const custom = event as CustomEvent<
+        StudentSettingsProfileData | undefined
+      >;
+      if (custom.detail) {
+        setStudentProfile(custom.detail);
+        setPhotoFailed(false);
+        setPhotoVersion((v) => v + 1);
+      } else {
+        void loadProfile();
+      }
+    };
+
     if (role === 'ADMIN') {
       window.addEventListener(ADMIN_PROFILE_UPDATED_EVENT, handleAdminUpdated);
       return () => {
@@ -95,15 +120,29 @@ const Sidebar = ({ role, mobileOpen, onCloseMobile }: SidebarProps) => {
       };
     }
 
+    if (role === 'PROVIDER') {
+      window.addEventListener(
+        PROVIDER_PROFILE_UPDATED_EVENT,
+        handleProviderUpdated
+      );
+      return () => {
+        active = false;
+        window.removeEventListener(
+          PROVIDER_PROFILE_UPDATED_EVENT,
+          handleProviderUpdated
+        );
+      };
+    }
+
     window.addEventListener(
-      PROVIDER_PROFILE_UPDATED_EVENT,
-      handleProviderUpdated
+      STUDENT_PROFILE_UPDATED_EVENT,
+      handleStudentUpdated
     );
     return () => {
       active = false;
       window.removeEventListener(
-        PROVIDER_PROFILE_UPDATED_EVENT,
-        handleProviderUpdated
+        STUDENT_PROFILE_UPDATED_EVENT,
+        handleStudentUpdated
       );
     };
   }, [role]);
@@ -146,12 +185,19 @@ const Sidebar = ({ role, mobileOpen, onCloseMobile }: SidebarProps) => {
     return config.defaultUser.initials;
   })();
 
+  const studentInitials = (() => {
+    const first = studentProfile?.firstName?.trim()[0] ?? '';
+    const last = studentProfile?.lastName?.trim()[0] ?? '';
+    if (first || last) return `${first}${last}`.toUpperCase();
+    return config.defaultUser.initials;
+  })();
+
   const rawPhotoUrl =
     role === 'ADMIN'
       ? adminProfile?.photoUrl
       : role === 'PROVIDER'
         ? providerProfile?.logoUrl
-        : null;
+        : studentProfile?.photoUrl;
 
   const adminPhotoSrc =
     rawPhotoUrl && !photoFailed
@@ -163,13 +209,19 @@ const Sidebar = ({ role, mobileOpen, onCloseMobile }: SidebarProps) => {
       ? adminInitials
       : role === 'PROVIDER'
         ? providerInitials
-        : config.defaultUser.initials;
+        : studentInitials;
+  const studentDisplayName = studentProfile
+    ? [studentProfile.firstName, studentProfile.lastName]
+        .filter((s) => Boolean(s && s.trim()))
+        .join(' ')
+        .trim()
+    : '';
   const displayName =
     role === 'ADMIN'
       ? 'System Admin'
       : role === 'PROVIDER'
         ? providerProfile?.organizationName?.trim() || config.defaultUser.name
-        : user?.email || config.defaultUser.name;
+        : studentDisplayName || user?.email || config.defaultUser.name;
   const displaySublabel =
     role === 'ADMIN'
       ? adminProfile?.username?.trim()

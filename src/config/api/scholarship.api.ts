@@ -109,6 +109,7 @@ export interface StudentScholarshipSummary {
   matchReasons: string[];
   ineligibleReasons: string[];
   saved: boolean;
+  applied: boolean;
 }
 
 export interface StudentScholarshipDetail {
@@ -150,6 +151,34 @@ export interface StudentScholarshipDetail {
   matchReasons: string[];
   ineligibleReasons: string[];
   saved: boolean;
+  applied: boolean;
+}
+
+export interface StudentProfileSummary {
+  fullName: string;
+  gpa: number | null;
+  school: string | null;
+  course: string | null;
+  yearLevel: string | null;
+}
+
+export interface StudentApplicationSubmitResponse {
+  id: number;
+  status: string;
+  submittedAt: string;
+}
+
+export interface TorVerificationResponse {
+  readable: boolean;
+  eligibleToSubmit: boolean;
+  matchPriority: 'FULL_MATCH' | 'NEEDS_REVIEW' | 'REJECTED';
+  statusMessage: string;
+  extractedName: string | null;
+  extractedGwa: number | null;
+  extractedSchool: string | null;
+  extractedCourse: string | null;
+  extractedYearLevel: string | null;
+  mismatchNotes: string[];
 }
 
 export const studentScholarshipApi = {
@@ -163,6 +192,36 @@ export const studentScholarshipApi = {
     apiClient.post<void>(`/student/scholarships/${id}/save`),
   unsaveScholarship: (id: number) =>
     apiClient.delete<void>(`/student/scholarships/${id}/save`),
+  getMyProfileSummary: () =>
+    apiClient.get<StudentProfileSummary>('/student/profile/me'),
+  verifyTor: (scholarshipId: number, torFile: File) => {
+    const formData = new FormData();
+    formData.append('torFile', torFile);
+    return apiClient.postFormData<TorVerificationResponse>(
+      `/student/applications/${scholarshipId}/verify-tor`,
+      formData
+    );
+  },
+  submitApplication: (
+    scholarshipId: number,
+    torFile: File,
+    filesByRequirementId: Record<number, File>,
+    essays: Array<{ promptId: number; answerText: string }>
+  ) => {
+    const formData = new FormData();
+    formData.append('torFile', torFile);
+    Object.entries(filesByRequirementId).forEach(([reqId, file]) => {
+      formData.append('requirementIds', reqId);
+      formData.append('files', file);
+    });
+    if (essays.length > 0) {
+      formData.append('essays', JSON.stringify(essays));
+    }
+    return apiClient.postFormData<StudentApplicationSubmitResponse>(
+      `/student/applications/${scholarshipId}`,
+      formData
+    );
+  },
 };
 
 export const providerScholarshipApi = {

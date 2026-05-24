@@ -7,6 +7,7 @@ import ForgotPasswordPage from '../features/auth/ForgotPasswordPage';
 import MainLayout from '../layouts/MainLayout';
 import StudentDashboardPage from '../features/student/StudentDashboardPage';
 import BrowseScholarshipsPage from '../features/student/BrowseScholarshipsPage';
+import StudentSettingsPage from '../features/student/StudentSettingsPage';
 import ProviderDashboardPage from '../features/provider/ProviderDashboardPage';
 import ProviderCreateScholarshipPage from '../features/provider/ProviderCreateScholarshipPage';
 import ProviderScholarshipsPage from '../features/provider/ProviderScholarshipsPage';
@@ -67,12 +68,7 @@ const AppRoutes = () => {
         />
         <Route
           path="settings"
-          element={
-            <PagePlaceholder
-              title="Account Settings"
-              description="Update your student profile, password, and security settings."
-            />
-          }
+          element={<StudentSettingsPage />}
         />
       </Route>
 

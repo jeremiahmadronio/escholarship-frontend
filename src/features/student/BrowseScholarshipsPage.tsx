@@ -16,6 +16,7 @@ import {
 import FeedbackModal, {
   type FeedbackVariant,
 } from '../../components/ui/FeedbackModal';
+import ApplyScholarshipModal from './ApplyScholarshipModal';
 
 const SHORT_COURSE_LABELS: Record<string, string> = {
   'All Accredited Programs': 'All Courses',
@@ -85,6 +86,8 @@ const BrowseScholarshipsPage = ({
   const [savingIds, setSavingIds] = useState<number[]>([]);
 
   const [detailTarget, setDetailTarget] =
+    useState<StudentScholarshipSummary | null>(null);
+  const [applyTarget, setApplyTarget] =
     useState<StudentScholarshipSummary | null>(null);
   const [fullDetails, setFullDetails] =
     useState<StudentScholarshipDetail | null>(null);
@@ -197,14 +200,21 @@ const BrowseScholarshipsPage = ({
 
   const handleApplyClick = (item: StudentScholarshipSummary) => {
     setDetailTarget(null);
+    if (!item.eligible || item.applied) return;
+    setApplyTarget(item);
+  };
+
+  const handleApplicationSubmitted = (scholarshipId: number) => {
+    const targetTitle = applyTarget?.title ?? 'the scholarship';
+    setApplyTarget(null);
+    setScholarships((prev) =>
+      prev.map((s) => (s.id === scholarshipId ? { ...s, applied: true } : s))
+    );
     setFeedback({
       open: true,
-      variant: item.eligible ? 'success' : 'error',
-      title: item.eligible ? 'Application Ready' : 'Not Eligible',
-      message: item.eligible
-        ? `You match "${item.title}" (${item.matchScore}% match). Application submission will be connected next.`
-        : item.ineligibleReasons[0] ||
-          'You do not currently meet all eligibility rules for this scholarship.',
+      variant: 'success',
+      title: 'Application Submitted',
+      message: `Your application and required documents for "${targetTitle}" have been submitted.`,
     });
   };
 
@@ -444,11 +454,15 @@ const BrowseScholarshipsPage = ({
                     </button>
                     <button
                       type="button"
-                      disabled={!item.eligible}
+                      disabled={!item.eligible || item.applied}
                       onClick={() => handleApplyClick(item)}
                       className="rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
                     >
-                      {item.eligible ? 'Apply Now' : 'Not Eligible'}
+                      {item.applied
+                        ? 'Applied'
+                        : item.eligible
+                          ? 'Apply Now'
+                          : 'Not Eligible'}
                     </button>
                   </div>
                 </div>
@@ -777,17 +791,28 @@ const BrowseScholarshipsPage = ({
                 </button>
                 <button
                   type="button"
-                  disabled={!detailTarget.eligible}
+                  disabled={!detailTarget.eligible || detailTarget.applied}
                   onClick={() => handleApplyClick(detailTarget)}
                   className="rounded-lg bg-primary px-5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none"
                 >
-                  {detailTarget.eligible ? 'Apply Now' : 'Not Eligible'}
+                  {detailTarget.applied
+                    ? 'Applied'
+                    : detailTarget.eligible
+                      ? 'Apply Now'
+                      : 'Not Eligible'}
                 </button>
               </div>
             </div>
           </div>
         </div>
       )}
+
+      <ApplyScholarshipModal
+        scholarship={applyTarget}
+        primaryTag={applyTarget ? getPrimaryTag(applyTarget) : ''}
+        onClose={() => setApplyTarget(null)}
+        onSubmitted={handleApplicationSubmitted}
+      />
 
       <FeedbackModal
         open={feedback.open}
