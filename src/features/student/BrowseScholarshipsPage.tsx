@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   LoaderCircle,
   Search,
-  Sparkles,
   X,
 } from 'lucide-react';
 import {
@@ -232,13 +231,6 @@ const BrowseScholarshipsPage = ({
               : 'Explore active scholarship grants ranked by your profile match.'}
           </p>
         </div>
-
-        {!isSavedMode && (
-          <div className="inline-flex items-center gap-1.5 self-start rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-primary">
-            <Sparkles size={14} />
-            Sorted by Match Score
-          </div>
-        )}
       </div>
 
       {/* Filter Bar */}

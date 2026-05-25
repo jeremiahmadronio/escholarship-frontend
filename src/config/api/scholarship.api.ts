@@ -168,6 +168,71 @@ export interface StudentApplicationSubmitResponse {
   submittedAt: string;
 }
 
+export interface StudentApplicationStats {
+  totalSubmitted: number;
+  underReview: number;
+  approved: number;
+  rejected: number;
+}
+
+export interface StudentApplicationSummary {
+  id: number;
+  referenceCode: string;
+  scholarshipId: number;
+  scholarshipTitle: string;
+  providerName: string;
+  monthlyAllowance: number | null;
+  tuitionSubsidy: number | null;
+  submittedAt: string | null;
+  status: string;
+  matchPriority: string;
+  gwaCheckStatus: string;
+  gwaCheckNotes: string | null;
+  reviewRemarks: string | null;
+}
+
+export interface StudentApplicationDetail {
+  id: number;
+  referenceCode: string;
+  scholarshipId: number;
+  scholarshipTitle: string;
+  scholarshipDescription: string | null;
+  providerName: string;
+  monthlyAllowance: number | null;
+  tuitionSubsidy: number | null;
+  bookAllowance: number | null;
+  applicationEnd: string | null;
+  status: string;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+  reviewRemarks: string | null;
+  studentGwa: number | null;
+  extractedGwa: number | null;
+  extractedName: string | null;
+  extractedSchool: string | null;
+  extractedCourse: string | null;
+  extractedYearLevel: string | null;
+  matchPriority: string;
+  gwaCheckStatus: string;
+  gwaCheckNotes: string | null;
+  documents: Array<{
+    id: number;
+    docCategory: string;
+    requirementLabel: string;
+    originalFilename: string;
+    mimeType: string | null;
+    fileSizeBytes: number;
+    uploadedAt: string;
+  }>;
+  essays: Array<{
+    id: number;
+    prompt: string;
+    maxWords: number;
+    answerText: string;
+    wordCount: number;
+  }>;
+}
+
 export interface TorVerificationResponse {
   readable: boolean;
   eligibleToSubmit: boolean;
@@ -194,6 +259,20 @@ export const studentScholarshipApi = {
     apiClient.delete<void>(`/student/scholarships/${id}/save`),
   getMyProfileSummary: () =>
     apiClient.get<StudentProfileSummary>('/student/profile/me'),
+  getMyApplicationStats: () =>
+    apiClient.get<StudentApplicationStats>('/student/applications/stats'),
+  listMyApplications: () =>
+    apiClient.get<StudentApplicationSummary[]>('/student/applications'),
+  getMyApplicationDetails: (applicationId: number) =>
+    apiClient.get<StudentApplicationDetail>(
+      `/student/applications/${applicationId}`
+    ),
+  getMyApplicationDocumentBlob: (applicationId: number, documentId: number) =>
+    apiClient.getBlob(
+      `/student/applications/${applicationId}/documents/${documentId}`
+    ),
+  cancelMyApplication: (applicationId: number) =>
+    apiClient.patch<void>(`/student/applications/${applicationId}/cancel`),
   verifyTor: (scholarshipId: number, torFile: File) => {
     const formData = new FormData();
     formData.append('torFile', torFile);

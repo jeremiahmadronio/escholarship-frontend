@@ -7,6 +7,7 @@ import ForgotPasswordPage from '../features/auth/ForgotPasswordPage';
 import MainLayout from '../layouts/MainLayout';
 import StudentDashboardPage from '../features/student/StudentDashboardPage';
 import BrowseScholarshipsPage from '../features/student/BrowseScholarshipsPage';
+import MyApplicationsPage from '../features/student/MyApplicationsPage';
 import StudentSettingsPage from '../features/student/StudentSettingsPage';
 import ProviderDashboardPage from '../features/provider/ProviderDashboardPage';
 import ProviderCreateScholarshipPage from '../features/provider/ProviderCreateScholarshipPage';
@@ -50,21 +51,7 @@ const AppRoutes = () => {
         />
         <Route
           path="applications"
-          element={
-            <PagePlaceholder
-              title="My Applications"
-              description="Track submitted applications and provider feedback."
-            />
-          }
-        />
-        <Route
-          path="compliance"
-          element={
-            <PagePlaceholder
-              title="My Compliance"
-              description="Manage renewal documents and scholar compliance."
-            />
-          }
+          element={<MyApplicationsPage />}
         />
         <Route
           path="settings"
