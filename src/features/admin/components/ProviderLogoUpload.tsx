@@ -6,6 +6,7 @@ const ALLOWED_LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
 interface ProviderLogoUploadProps {
   file: File | null;
+  existingLogoUrl?: string | null;
   error: string;
   disabled: boolean;
   onChange: (file: File | null) => void;
@@ -14,14 +15,18 @@ interface ProviderLogoUploadProps {
 
 const ProviderLogoUpload = ({
   file,
+  existingLogoUrl = null,
   error,
   disabled,
   onChange,
   onError,
 }: ProviderLogoUploadProps) => {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [existingFailed, setExistingFailed] = useState(false);
   const previewUrlRef = useRef<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const displayedPreview = previewUrl ?? (!existingFailed ? existingLogoUrl : null);
 
   const setPreview = (nextFile: File | null) => {
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
@@ -60,10 +65,13 @@ const ProviderLogoUpload = ({
     <div>
       <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3 sm:flex-row sm:items-center">
         <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-white">
-          {previewUrl ? (
+          {displayedPreview ? (
             <img
-              src={previewUrl}
+              src={displayedPreview}
               alt="Organization logo preview"
+              onError={() => {
+                if (!previewUrl) setExistingFailed(true);
+              }}
               className="h-full w-full object-cover"
             />
           ) : (
@@ -101,7 +109,7 @@ const ProviderLogoUpload = ({
               disabled ? 'pointer-events-none opacity-60' : ''
             }`}
           >
-            {file ? 'Change image' : 'Choose image'}
+            {file || displayedPreview ? 'Change image' : 'Choose image'}
           </label>
           {file && (
             <button

@@ -41,6 +41,9 @@ export const providerApi = {
     );
   },
 
+  deleteDocument: (providerId: number, docId: number) =>
+    apiClient.delete(`${PROVIDERS_ENDPOINT}/${providerId}/documents/${docId}`),
+
   getTable: (params: {
     page?: number;
     size?: number;
@@ -64,8 +67,22 @@ export const providerApi = {
   getById: (providerId: number) =>
     apiClient.get<ProviderDetail>(`${PROVIDERS_ENDPOINT}/${providerId}`),
 
+  update: (providerId: number, provider: ProviderCreatePayload) =>
+    apiClient.put<ProviderDetail>(
+      `${PROVIDERS_ENDPOINT}/${providerId}`,
+      provider
+    ),
+
+  downloadDocument: (providerId: number, documentId: number) =>
+    apiClient.getBlob(
+      `${PROVIDERS_ENDPOINT}/${providerId}/documents/${documentId}/download`
+    ),
+
   lock: (providerId: number, payload?: { lockUntil?: string; remarks?: string }) =>
-    apiClient.patch(`${PROVIDERS_ENDPOINT}/${providerId}/lock`, payload ?? {}),
+    apiClient.patch<ProviderDetail>(
+      `${PROVIDERS_ENDPOINT}/${providerId}/lock`,
+      payload ?? {}
+    ),
 
   archive: (providerId: number, remarks?: string) =>
     apiClient.patch(`${PROVIDERS_ENDPOINT}/${providerId}/archive`, { remarks }),
@@ -77,5 +94,8 @@ export const providerApi = {
     apiClient.delete(`${PROVIDERS_ENDPOINT}/${providerId}/permanent`, { remarks }),
 
   restore: (providerId: number, remarks?: string) =>
-    apiClient.patch(`${PROVIDERS_ENDPOINT}/${providerId}/restore`, { remarks }),
+    apiClient.patch<ProviderDetail>(
+      `${PROVIDERS_ENDPOINT}/${providerId}/restore`,
+      { remarks }
+    ),
 };

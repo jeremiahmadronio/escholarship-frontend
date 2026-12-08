@@ -58,8 +58,43 @@ async function request<T>(
   return body as ApiResponse<T>;
 }
 
+async function requestBlob(endpoint: string): Promise<Blob> {
+  const token = localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
+  const headers = new Headers({ Accept: 'application/octet-stream' });
+
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      method: 'GET',
+      headers,
+    });
+  } catch {
+    throw new Error(
+      'Unable to connect to the server. Make sure the backend is running.'
+    );
+  }
+
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as
+      | ErrorResponse
+      | null;
+    throw new ApiClientError(
+      body?.message || `Request failed (${response.status})`,
+      response.status,
+      body?.fieldErrors
+    );
+  }
+
+  return response.blob();
+}
+
 export const apiClient = {
   get: <T>(endpoint: string) => request<T>(endpoint, { method: 'GET' }),
+  getBlob: (endpoint: string) => requestBlob(endpoint),
 
   post: <T>(endpoint: string, payload?: unknown) =>
     request<T>(endpoint, {

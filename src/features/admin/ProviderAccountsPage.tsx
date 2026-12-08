@@ -16,7 +16,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
-  FileText,
   LoaderCircle,
   Lock,
   MoreVertical,
@@ -25,7 +24,11 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import StatusBadge from '../../components/ui/StatusBadge';
+import FeedbackModal, {
+  type FeedbackVariant,
+} from '../../components/ui/FeedbackModal';
 import { API_BASE_URL } from '../../config/constants';
 import { ApiClientError } from '../../config/api/client';
 import { authApi } from '../../config/api/auth.api';
@@ -38,13 +41,12 @@ import {
 import ProviderAddressFields from './components/ProviderAddressFields';
 import ProviderDocumentsStep from './components/ProviderDocumentsStep';
 import ProviderLogoUpload from './components/ProviderLogoUpload';
+import LockProviderModal from './components/LockProviderModal';
 import {
-  DOCUMENT_TYPES,
   EMPTY_PROVIDER_FORM,
   ORGANIZATION_TYPES,
   PROVIDER_FIELD_LIMITS,
   type CreatedProvider,
-  type ProviderDetail,
   type ProviderDocumentRow,
   type ProviderFieldErrors,
   type ProviderForm,
@@ -91,7 +93,7 @@ const toTitleCase = (value: string) =>
 const formatOrganizationType = (type: string) =>
   toTitleCase(
     ORGANIZATION_TYPES.find((item) => item.value === type)?.label ??
-      type.replace(/_/g, ' ')
+    type.replace(/_/g, ' ')
   );
 
 const getInitials = (name: string) =>
@@ -195,9 +197,8 @@ const ProviderTextField = ({
                 : event.target.value
             )
           }
-          className={`${formControlClass} mt-1.5 ${
-            errors[field] ? formControlErrorClass : ''
-          }`}
+          className={`${formControlClass} mt-1.5 ${errors[field] ? formControlErrorClass : ''
+            }`}
         />
       )}
     </ProviderFieldShell>
@@ -208,6 +209,7 @@ const getErrorMessage = (error: unknown) =>
   error instanceof Error ? error.message : 'Something went wrong. Please try again.';
 
 const ProviderAccountsPage = () => {
+  const navigate = useNavigate();
   const [providers, setProviders] = useState<ProviderSummaryItem[]>([]);
   const [totalElements, setTotalElements] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -240,10 +242,13 @@ const ProviderAccountsPage = () => {
     left: number;
     openUp: boolean;
   } | null>(null);
-  const [detailProvider, setDetailProvider] = useState<ProviderDetail | null>(
-    null
-  );
-  const [isLoadingDetail, setIsLoadingDetail] = useState(false);
+  const [lockTarget, setLockTarget] = useState<ProviderSummaryItem | null>(null);
+  const [isLocking, setIsLocking] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    variant: FeedbackVariant;
+    title: string;
+    message: string;
+  } | null>(null);
   const actionMenuRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -314,22 +319,6 @@ const ProviderAccountsPage = () => {
     const top = openUp ? rect.top - 6 : rect.bottom + 6;
 
     setOpenMenu({ row, top, left, openUp });
-  };
-
-  const openProviderDetails = async (userId: number) => {
-    setOpenMenu(null);
-    setIsLoadingDetail(true);
-    setDetailProvider(null);
-    try {
-      const response = await providerApi.getById(userId);
-      if (response.data) {
-        setDetailProvider(response.data);
-      }
-    } catch (error) {
-      setTableError(getErrorMessage(error));
-    } finally {
-      setIsLoadingDetail(false);
-    }
   };
 
   useEffect(() => {
@@ -504,13 +493,55 @@ const ProviderAccountsPage = () => {
   };
 
   const handleAccountAction = async (
-    action: () => Promise<unknown>
+    action: () => Promise<unknown>,
+    successTitle: string,
+    successMessage: string
   ) => {
     try {
       await action();
       await fetchProviders();
+      setFeedback({
+        variant: 'success',
+        title: successTitle,
+        message: successMessage,
+      });
     } catch (error) {
-      setTableError(getErrorMessage(error));
+      setFeedback({
+        variant: 'error',
+        title: 'Action Failed',
+        message: getErrorMessage(error),
+      });
+    }
+  };
+
+  const handleLockConfirm = async (payload: {
+    lockUntil?: string;
+    remarks?: string;
+  }) => {
+    if (!lockTarget) return;
+
+    setIsLocking(true);
+    try {
+      await providerApi.lock(lockTarget.userId, payload);
+      const orgName = toTitleCase(lockTarget.organizationName);
+      setLockTarget(null);
+      await fetchProviders();
+      setFeedback({
+        variant: 'success',
+        title: 'Account Locked',
+        message: payload.lockUntil
+          ? `${orgName} has been locked until ${new Date(payload.lockUntil).toLocaleString()}.`
+          : `${orgName} has been locked.`,
+      });
+    } catch (error) {
+      setLockTarget(null);
+      setFeedback({
+        variant: 'error',
+        title: 'Lock Failed',
+        message: getErrorMessage(error),
+      });
+    } finally {
+      setIsLocking(false);
     }
   };
 
@@ -522,15 +553,15 @@ const ProviderAccountsPage = () => {
 
     const targetStep: FormStep =
       firstField === 'email' ||
-      firstField === 'representativeName' ||
-      firstField === 'designation' ||
-      firstField === 'contactPhone' ||
-      firstField === 'street' ||
-      firstField === 'barangay' ||
-      firstField === 'city' ||
-      firstField === 'province' ||
-      firstField === 'zipCode' ||
-      firstField === 'psgcCode'
+        firstField === 'representativeName' ||
+        firstField === 'designation' ||
+        firstField === 'contactPhone' ||
+        firstField === 'street' ||
+        firstField === 'barangay' ||
+        firstField === 'city' ||
+        firstField === 'province' ||
+        firstField === 'zipCode' ||
+        firstField === 'psgcCode'
         ? 2
         : 1;
 
@@ -644,10 +675,10 @@ const ProviderAccountsPage = () => {
 
     const incompleteDocument = !skipDocuments
       ? documents.find(
-          (document) =>
-            (document.docType || document.file) &&
-            (!document.docType || !document.file)
-        )
+        (document) =>
+          (document.docType || document.file) &&
+          (!document.docType || !document.file)
+      )
       : undefined;
     if (incompleteDocument) {
       setServerBanner(
@@ -815,11 +846,10 @@ const ProviderAccountsPage = () => {
                       setStatusTab(tab.key);
                       setCurrentPage(0);
                     }}
-                    className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
-                      active
+                    className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${active
                         ? 'bg-white text-slate-900 shadow-2xs'
                         : 'text-slate-500 hover:text-slate-800'
-                    }`}
+                      }`}
                   >
                     {tab.label}
                   </button>
@@ -1044,11 +1074,10 @@ const ProviderAccountsPage = () => {
                       aria-current={active ? 'step' : undefined}
                     >
                       <span
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                          active || completed
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${active || completed
                             ? 'bg-primary text-white'
                             : 'bg-slate-100 text-slate-500'
-                        }`}
+                          }`}
                       >
                         {completed ? (
                           <Check size={15} aria-label="Completed" />
@@ -1057,21 +1086,19 @@ const ProviderAccountsPage = () => {
                         )}
                       </span>
                       <span
-                        className={`truncate text-xs font-semibold ${
-                          active
+                        className={`truncate text-xs font-semibold ${active
                             ? 'text-primary'
                             : completed
                               ? 'text-slate-600'
                               : 'text-slate-400'
-                        }`}
+                          }`}
                       >
                         {label}
                       </span>
                       {index < 2 && (
                         <span
-                          className={`h-px min-w-3 flex-1 ${
-                            completed ? 'bg-primary' : 'bg-slate-200'
-                          }`}
+                          className={`h-px min-w-3 flex-1 ${completed ? 'bg-primary' : 'bg-slate-200'
+                            }`}
                           aria-hidden="true"
                         />
                       )}
@@ -1182,11 +1209,10 @@ const ProviderAccountsPage = () => {
                                 )?.value ?? '';
                                 updateFormField('organizationType', selected);
                               }}
-                              className={`${formControlClass} mt-1.5 ${
-                                errors.organizationType
+                              className={`${formControlClass} mt-1.5 ${errors.organizationType
                                   ? formControlErrorClass
                                   : ''
-                              }`}
+                                }`}
                             >
                               <option value="">Select type</option>
                               {ORGANIZATION_TYPES.map((item) => (
@@ -1284,11 +1310,10 @@ const ProviderAccountsPage = () => {
                         >
                           {({ id, ...ariaProps }) => (
                             <div
-                              className={`mt-1.5 flex items-stretch overflow-hidden rounded-lg border bg-white transition focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 ${
-                                errors.contactPhone
+                              className={`mt-1.5 flex items-stretch overflow-hidden rounded-lg border bg-white transition focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 ${errors.contactPhone
                                   ? 'border-red-400'
                                   : 'border-slate-300'
-                              }`}
+                                }`}
                             >
                               <span className="flex select-none items-center border-r border-slate-300 bg-slate-100 px-3 text-xs font-semibold text-slate-600">
                                 +63
@@ -1479,7 +1504,11 @@ const ProviderAccountsPage = () => {
             <button
               type="button"
               role="menuitem"
-              onClick={() => void openProviderDetails(openMenu.row.userId)}
+              onClick={() => {
+                const id = openMenu.row.userId;
+                setOpenMenu(null);
+                navigate(`/admin/providers/${id}`);
+              }}
               className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50"
             >
               <Eye size={15} className="text-slate-500" />
@@ -1490,9 +1519,9 @@ const ProviderAccountsPage = () => {
                 type="button"
                 role="menuitem"
                 onClick={() => {
-                  const id = openMenu.row.userId;
+                  const target = openMenu.row;
                   setOpenMenu(null);
-                  void handleAccountAction(() => providerApi.lock(id));
+                  setLockTarget(target);
                 }}
                 className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50"
               >
@@ -1504,9 +1533,13 @@ const ProviderAccountsPage = () => {
                 type="button"
                 role="menuitem"
                 onClick={() => {
-                  const id = openMenu.row.userId;
+                  const target = openMenu.row;
                   setOpenMenu(null);
-                  void handleAccountAction(() => providerApi.restore(id));
+                  void handleAccountAction(
+                    () => providerApi.restore(target.userId),
+                    'Account Restored',
+                    `${toTitleCase(target.organizationName)} is now active.`
+                  );
                 }}
                 className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50"
               >
@@ -1518,9 +1551,13 @@ const ProviderAccountsPage = () => {
               type="button"
               role="menuitem"
               onClick={() => {
-                const id = openMenu.row.userId;
+                const target = openMenu.row;
                 setOpenMenu(null);
-                void handleAccountAction(() => providerApi.archive(id));
+                void handleAccountAction(
+                  () => providerApi.archive(target.userId),
+                  'Account Archived',
+                  `${toTitleCase(target.organizationName)} has been archived.`
+                );
               }}
               className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50"
             >
@@ -1532,9 +1569,13 @@ const ProviderAccountsPage = () => {
               type="button"
               role="menuitem"
               onClick={() => {
-                const id = openMenu.row.userId;
+                const target = openMenu.row;
                 setOpenMenu(null);
-                void handleAccountAction(() => providerApi.temporaryDelete(id));
+                void handleAccountAction(
+                  () => providerApi.temporaryDelete(target.userId),
+                  'Account Deleted',
+                  `${toTitleCase(target.organizationName)} has been moved to temporary delete.`
+                );
               }}
               className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-slate-700 transition-colors hover:bg-red-50 hover:text-red-600"
             >
@@ -1545,160 +1586,24 @@ const ProviderAccountsPage = () => {
           document.body
         )}
 
-      {(isLoadingDetail || detailProvider) && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
-          onClick={() => {
-            if (!isLoadingDetail) setDetailProvider(null);
-          }}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="provider-detail-title"
-            onClick={(event) => event.stopPropagation()}
-            className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
-          >
-            <header className="flex items-center justify-between gap-4 border-b border-slate-200 px-6 py-4">
-              <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-primary">
-                  Provider Details
-                </p>
-                <h2
-                  id="provider-detail-title"
-                  className="truncate text-lg font-bold text-slate-900"
-                >
-                  {detailProvider?.organizationName ?? 'Loading...'}
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDetailProvider(null)}
-                aria-label="Close details"
-                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              >
-                <X size={18} />
-              </button>
-            </header>
+      <LockProviderModal
+        open={Boolean(lockTarget)}
+        organizationName={
+          lockTarget ? toTitleCase(lockTarget.organizationName) : ''
+        }
+        isSubmitting={isLocking}
+        onClose={() => setLockTarget(null)}
+        onConfirm={handleLockConfirm}
+      />
 
-            <div className="flex-1 space-y-5 overflow-y-auto p-6 text-sm">
-              {isLoadingDetail || !detailProvider ? (
-                <div className="flex items-center justify-center py-12 text-slate-500">
-                  <LoaderCircle size={20} className="mr-2 animate-spin text-primary" />
-                  Loading provider details...
-                </div>
-              ) : (
-                <>
-                  <div className="flex items-center gap-4">
-                    {detailProvider.logoUrl &&
-                    !failedLogoIds[detailProvider.userId] ? (
-                      <img
-                        src={`${API_ORIGIN}${detailProvider.logoUrl}`}
-                        alt={detailProvider.organizationName}
-                        className="h-14 w-14 rounded-xl border border-slate-200 object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-14 w-14 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-base font-bold text-primary">
-                        {getInitials(detailProvider.organizationName)}
-                      </div>
-                    )}
-                    <div>
-                      <p className="font-semibold text-slate-900">
-                        {formatOrganizationType(detailProvider.organizationType)}
-                      </p>
-                      <p className="text-xs text-slate-500">
-                        ID: #{detailProvider.userId} • Created{' '}
-                        {formatDate(detailProvider.createdAt)}
-                      </p>
-                    </div>
-                  </div>
+      <FeedbackModal
+        open={Boolean(feedback)}
+        variant={feedback?.variant ?? 'success'}
+        title={feedback?.title ?? ''}
+        message={feedback?.message ?? ''}
+        onClose={() => setFeedback(null)}
+      />
 
-                  <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4 sm:grid-cols-2">
-                    <div>
-                      <p className="text-xs text-slate-500">Representative</p>
-                      <p className="font-semibold text-slate-800">
-                        {detailProvider.representativeName}
-                      </p>
-                      {detailProvider.designation && (
-                        <p className="text-xs text-slate-500">
-                          {detailProvider.designation}
-                        </p>
-                      )}
-                    </div>
-                    <div>
-                      <p className="text-xs text-slate-500">Email & Phone</p>
-                      <p className="font-semibold text-slate-800">
-                        {detailProvider.email}
-                      </p>
-                      <p className="text-xs text-slate-500">
-                        {detailProvider.contactPhone || 'No contact phone'}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-slate-500">Registration / TIN</p>
-                      <p className="text-slate-800">
-                        {detailProvider.registrationNo || '—'} /{' '}
-                        {detailProvider.tin || '—'}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-slate-500">Address</p>
-                      <p className="text-slate-800">
-                        {[
-                          detailProvider.street,
-                          detailProvider.barangay,
-                          detailProvider.city,
-                          detailProvider.province,
-                          detailProvider.zipCode,
-                        ]
-                          .filter(Boolean)
-                          .join(', ') || '—'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div>
-                    <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
-                      Documents ({detailProvider.documents.length})
-                    </h3>
-                    {detailProvider.documents.length === 0 ? (
-                      <p className="rounded-lg bg-slate-50 px-3 py-2.5 text-xs text-slate-500">
-                        No documents uploaded yet.
-                      </p>
-                    ) : (
-                      <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
-                        {detailProvider.documents.map((doc) => (
-                          <li
-                            key={doc.id}
-                            className="flex items-center justify-between gap-3 px-4 py-2.5"
-                          >
-                            <div className="flex min-w-0 items-center gap-2.5">
-                              <FileText
-                                size={16}
-                                className="shrink-0 text-primary"
-                              />
-                              <div className="min-w-0">
-                                <p className="truncate text-xs font-semibold text-slate-800">
-                                  {doc.originalFilename}
-                                </p>
-                                <p className="text-[11px] text-slate-500">
-                                  {DOCUMENT_TYPES.find(
-                                    (t) => t.value === doc.docType
-                                  )?.label ?? doc.docType}
-                                </p>
-                              </div>
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
-          </section>
-        </div>
-      )}
     </div>
   );
 };
